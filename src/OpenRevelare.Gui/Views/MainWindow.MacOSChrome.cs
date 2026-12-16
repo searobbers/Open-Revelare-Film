@@ -14,7 +14,7 @@ public partial class MainWindow
         ExtendClientAreaTitleBarHeightHint = 0;
         ExtendClientAreaToDecorationsHint = true;
 
-        NavigationToolbar.Padding = new Thickness(8, 4);
+        NavigationToolbar.Padding = new Thickness(8, 10);
         Opened += (_, _) => QueueMacWindowButtonLayout();
         Activated += (_, _) => QueueMacWindowButtonLayout();
         NavigationToolbar.SizeChanged += (_, _) => QueueMacWindowButtonLayout();
@@ -44,12 +44,23 @@ public partial class MainWindow
         nint content = SendObject(window, Selector("contentView"));
         if (content == 0) return;
 
-        var bounds = ReadRect(content, Selector("bounds"));
-        double centerFromTop = NavigationToolbar.Bounds.Height / 2;
-        double centerY = bounds.Origin.Y + (SendBool(content, Selector("isFlipped"))
-            ? centerFromTop : bounds.Height - centerFromTop);
-        var contentCenter = new CocoaPoint(bounds.Origin.X, centerY);
+        // Match the native close button's leading inset at the top of the window.
+        nint closeButton = GetStandardWindowButton(window, Selector("standardWindowButton:"), 0);
+        if (closeButton == 0) return;
+        nint closeParent = SendObject(closeButton, Selector("superview"));
+        if (closeParent == 0) return;
 
+        var bounds = ReadRect(content, Selector("bounds"));
+        var closeFrame = ReadRect(closeButton, Selector("frame"));
+        double inset = ConvertPoint(content, Selector("convertPoint:fromView:"), closeFrame.Origin, closeParent).X - bounds.Origin.X;
+        if (inset < 0) return;
+        if (Math.Abs(NavigationToolbar.Padding.Right - inset) > 0.01)
+        {
+            var padding = NavigationToolbar.Padding;
+            NavigationToolbar.Padding = new Thickness(padding.Left, padding.Top, inset, padding.Bottom);
+        }
+
+        bool flipped = SendBool(content, Selector("isFlipped"));
         // NSWindowButton values for close, minimize and zoom.
         for (nuint kind = 0; kind < 3; kind++)
         {
@@ -59,19 +70,12 @@ public partial class MainWindow
             if (parent == 0) continue;
 
             var frame = ReadRect(button, Selector("frame"));
-            double newY = ConvertPoint(parent, Selector("convertPoint:fromView:"), contentCenter, content).Y - frame.Height / 2;
+            double centerFromTop = inset + frame.Height / 2;
+            double centerY = bounds.Origin.Y + (flipped ? centerFromTop : bounds.Height - centerFromTop);
+            var center = new CocoaPoint(bounds.Origin.X, centerY);
+            double newY = ConvertPoint(parent, Selector("convertPoint:fromView:"), center, content).Y - frame.Height / 2;
             if (Math.Abs(frame.Origin.Y - newY) > 0.01)
                 SetPoint(button, Selector("setFrameOrigin:"), new CocoaPoint(frame.Origin.X, newY));
-
-            if (kind == 0)
-            {
-                double inset = ConvertPoint(content, Selector("convertPoint:fromView:"), frame.Origin, parent).X - bounds.Origin.X;
-                if (inset >= 0 && Math.Abs(NavigationToolbar.Padding.Right - inset) > 0.01)
-                {
-                    var padding = NavigationToolbar.Padding;
-                    NavigationToolbar.Padding = new Thickness(padding.Left, padding.Top, inset, padding.Bottom);
-                }
-            }
         }
     }
 

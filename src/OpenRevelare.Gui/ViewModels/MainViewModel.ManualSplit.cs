@@ -20,7 +20,7 @@ public partial class MainViewModel
     private static (double X, double Y, double W, double H) SplitSourceBounds(FrameParams p) =>
         p.CropRect ?? (0, 0, 1, 1);
 
-    private List<RollFrame[]> ManualSplitTargets()
+    private List<RollFrame[]> ManualSplitTargets(IReadOnlyCollection<RollFrame>? requested = null)
     {
         if (CurrentFrame is not { } current || current.Params.ManualSplit is not { } layout) return [];
         Guid id = layout.SyncedFromId ?? layout.Id;
@@ -30,7 +30,8 @@ public partial class MainViewModel
         return Frames.GroupBy(frame => SplitHistory(frame.Params).LastOrDefault() is { } root
                 ? (Path: frame.Path, Root: (Guid?)root.Id, Unsplit: (RollFrame?)null)
                 : (Path: frame.Path, Root: (Guid?)null, Unsplit: (RollFrame?)frame))
-            .Where(group => !group.Contains(current) && (!onlySelected || group.Any(frame => frame.IsSelected)))
+            .Where(group => !group.Contains(current) && (requested is not null
+                ? group.Any(requested.Contains) : !onlySelected || group.Any(frame => frame.IsSelected)))
             .Where(group => !group.First().IsSourceMissing && !group.All(frame =>
                 frame.Params.ManualSplit is { Origin.ParentLayout: null } split && (split.SyncedFromId ?? split.Id) == id))
             .Select(group => group.ToArray()).ToList();
@@ -46,7 +47,7 @@ public partial class MainViewModel
             (frame.Params.ManualSplitParentId is not null || frame.Params.ManualSplit is not { } split || !applied.Contains(split.Id)));
     }
 
-    internal bool CommitManualSplit(RollFrame source, ManualSplitLayout layout)
+    internal bool CommitManualSplit(RollFrame source, ManualSplitLayout layout, bool automatic = false)
     {
         if (!CanManualSplit || !_paramsLoaded || !ReferenceEquals(source, CurrentFrame)) return false;
         if (!layout.KeptRegions().Any())
@@ -56,19 +57,28 @@ public partial class MainViewModel
         }
 
         CommitLiveParams(source);
-        int count = ApplyManualSplit([(source, layout)]);
+        int count = ApplyManualSplit([(source, layout)], automatic);
         StatusText = Loc.F($"已用 {count} 个切分帧替换原帧");
         return true;
     }
 
     internal void SyncManualSplit()
     {
-        if (!CanManualSplit || !_paramsLoaded || CurrentFrame?.Params.ManualSplit is not { } layout) return;
-        var targets = ManualSplitTargets();
-        if (targets.Count == 0) return;
+        var updates = PrepareManualSplitSync();
+        if (updates.Count == 0) return;
+        int count = ApplySplitReplacements(updates);
+        StatusText = Loc.F($"已同步切分到 {updates.Count} 帧，共生成 {count} 个切分帧");
+    }
+
+    private List<(RollFrame Source, List<RollFrame> Pieces, RollFrame[] OldPieces)> PrepareManualSplitSync(
+        IReadOnlyCollection<RollFrame>? requested = null)
+    {
+        if (!CanManualSplit || !_paramsLoaded || CurrentFrame?.Params.ManualSplit is not { } layout) return [];
+        var targets = ManualSplitTargets(requested);
+        if (targets.Count == 0) return [];
         var synced = layout with { SyncedFromId = layout.SyncedFromId ?? layout.Id };
         var regions = synced.KeptRegions().ToArray();
-        if (regions.Length == 0) return;
+        if (regions.Length == 0) return [];
         var updates = new List<(RollFrame Source, List<RollFrame> Pieces, RollFrame[] OldPieces)>();
         foreach (var group in targets)
         {
@@ -82,30 +92,35 @@ public partial class MainViewModel
                 SourceFingerprint = representative.SourceFingerprint,
             };
             var oldPieces = group.Where(frame => frame.Params.ManualSplitParentId is not null).ToArray();
-            var sample = CalibrationRegionInFile(parameters.CalibrationRegion, parameters.CropRect);
-            var pieces = BuildSplitPieces(original, synced, regions, oldPieces, sample, preserveExistingCrop: false);
+            var pieces = BuildSplitPieces(original, synced, regions, oldPieces, preserveExistingCrop: false);
             updates.Add((group[0], pieces, group[1..]));
         }
-        int count = ApplySplitReplacements(updates);
-        StatusText = Loc.F($"已同步切分到 {targets.Count} 帧，共生成 {count} 个切分帧");
+        return updates;
     }
 
-    internal async Task AutoSplitRollAsync()
+    internal Task AutoSplitRollAsync() => AutoSplitFramesAsync();
+
+    internal bool CanAutoSplitSync(IReadOnlyList<RollFrame> targets) =>
+        CanManualSplit && !RollAnalysisPending && !IsAutoCropping && AvailableSplitFrames(targets).Any();
+
+    private async Task<RollFrame[]?> AutoSplitFramesAsync(RollFrame[]? requestedTargets = null)
     {
-        if (!CanManualSplit || !_paramsLoaded || IsLibraryMode) return;
+        if (!CanManualSplit || !_paramsLoaded || IsLibraryMode) return null;
         if (RollAnalysisPending || IsAutoCropping)
         {
             StatusText = Loc.T("请等当前识别或分析完成后再运行整卷切分。");
-            return;
+            return null;
         }
         var frames = Frames.ToArray();
-        var eligible = AvailableSplitFrames(frames).ToArray();
+        var candidates = requestedTargets ?? frames;
+        var eligible = AvailableSplitFrames(candidates).ToArray();
         if (eligible.Length == 0)
         {
             StatusText = Loc.T("本卷没有可切分的帧。");
-            return;
+            return null;
         }
-        if (!TryBeginLongTask(Loc.T("正在自动切分整卷 …"), out var owner)) return;
+        string taskTitle = requestedTargets is null ? Loc.T("正在自动切分整卷 …") : Loc.T("正在自动切分目标帧 …");
+        if (!TryBeginLongTask(taskTitle, out var owner)) return null;
         _autoSplitBatch = owner;
         var ct = owner.Token;
         var roll = _roll;
@@ -119,15 +134,14 @@ public partial class MainViewModel
             var targets = eligible.Select(frame =>
             {
                 var box = SplitCropOf(frame);
-                var sample = CalibrationRegionInFile(frame.Params.CalibrationRegion, frame.Params.CropRect);
-                return (frame, box, ForRegion(frame.Params.Clone(), frame, box), sample);
+                return (frame, box, ForRegion(frame.Params.Clone(), frame, box));
             }).ToArray();
             var results = new List<(RollFrame Frame, List<RollFrame> Pieces, SourceStamp? Source)>();
             string? lastFailure = null;
             for (int i = 0; i < targets.Length; i++)
             {
                 ct.ThrowIfCancellationRequested();
-                var (frame, box, parameters, sample) = targets[i];
+                var (frame, box, parameters) = targets[i];
                 ReportLongTask(Loc.F($"自动切分 {i + 1}/{targets.Length} · {frame.FileName}"));
                 try
                 {
@@ -136,7 +150,7 @@ public partial class MainViewModel
                     {
                         entry.Source?.RequireCurrent();
                         var scene = ConvertPreviewScene(Pipeline.Render(entry.Working, parameters, pipeline, ColorManagement));
-                        return AutoSplitFrame(frame, scene, sample, ct);
+                        return AutoSplitFrame(frame, scene, ct);
                     }, ct);
                     if (pieces.Count > 1 || !ReferenceEquals(pieces[0], frame)) results.Add((frame, pieces, entry.Source));
                 }
@@ -145,23 +159,33 @@ public partial class MainViewModel
             }
 
             ct.ThrowIfCancellationRequested();
-            if (_disposed || !ReferenceEquals(_roll, roll) || IsLibraryMode) return;
+            if (_disposed || !ReferenceEquals(_roll, roll) || IsLibraryMode) return null;
             if (editVersion != _editVersion || projectRevision != _projectRevision || !frames.SequenceEqual(Frames))
             {
                 StatusText = Loc.T("处理期间底片设置已改变，整卷切分结果未应用。");
-                return;
+                return null;
             }
             results.RemoveAll(result => result.Source is { IsCurrent: false });
             _autoSplitBatch = null;
             int count = ApplySplitReplacements(results.Select(result => (result.Frame, result.Pieces, Array.Empty<RollFrame>())).ToArray());
-            string summary = Loc.F($"整卷切分完成：已切分 {results.Count} 帧，生成 {count} 张照片，保留 {frames.Length - results.Count} 帧原样。");
+            int unchanged = candidates.Length - results.Count;
+            string summary = requestedTargets is null
+                ? Loc.F($"整卷切分完成：已切分 {results.Count} 帧，生成 {count} 张照片，保留 {unchanged} 帧原样。")
+                : Loc.F($"自动切分完成：已切分 {results.Count} 帧，生成 {count} 张照片，保留 {unchanged} 帧原样。");
             StatusText = lastFailure is null ? summary : $"{summary} {lastFailure}";
+            var replacements = results.ToDictionary(result => result.Frame, result => result.Pieces);
+            return candidates.SelectMany(frame => replacements.TryGetValue(frame, out var pieces) ? pieces : [frame]).ToArray();
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            if (!_disposed && ReferenceEquals(_roll, roll)) StatusText = Loc.T("已取消整卷切分。");
+            if (!_disposed && ReferenceEquals(_roll, roll)) StatusText = Loc.T(requestedTargets is null ? "已取消整卷切分。" : "已取消自动切分。");
+            return null;
         }
-        catch (Exception ex) { StatusText = Loc.F($"整卷切分失败：{ex.Message}"); }
+        catch (Exception ex)
+        {
+            StatusText = requestedTargets is null ? Loc.F($"整卷切分失败：{ex.Message}") : Loc.F($"自动切分失败：{ex.Message}");
+            return null;
+        }
         finally
         {
             _autoSplitBatch = null;
@@ -170,7 +194,7 @@ public partial class MainViewModel
     }
 
     private static List<RollFrame> AutoSplitFrame(RollFrame frame, PresentationScene scene,
-        (double X, double Y, double W, double H)? sample, CancellationToken ct)
+        CancellationToken ct)
     {
         var whole = new PixelRect(0, 0, scene.Size.Width, scene.Size.Height);
         var pending = new Stack<(RollFrame Frame, PixelRect Bounds)>();
@@ -201,7 +225,8 @@ public partial class MainViewModel
                 continue;
             }
 
-            var pieces = BuildSplitPieces(current, layout, regions, [], sample);
+            var pieces = BuildSplitPieces(current, layout, regions, []);
+            foreach (var piece in pieces) piece.AutomaticallySplit = true;
             // Use the same row-major order as the manual cut, even when a piece splits again.
             for (int i = pieces.Count - 1; i >= 0; i--)
             {
@@ -335,7 +360,7 @@ public partial class MainViewModel
             && Math.Abs(a.W - b.W) < 1e-8 && Math.Abs(a.H - b.H) < 1e-8;
     }
 
-    private int ApplyManualSplit(IReadOnlyList<(RollFrame Frame, ManualSplitLayout Layout)> targets)
+    private int ApplyManualSplit(IReadOnlyList<(RollFrame Frame, ManualSplitLayout Layout)> targets, bool automatic = false)
     {
         var updates = new List<(RollFrame Source, List<RollFrame> Pieces, RollFrame[] OldPieces)>();
         foreach (var (target, layout) in targets)
@@ -347,15 +372,16 @@ public partial class MainViewModel
             var previous = target.Params.ManualSplitParentId is null ? target.Params.ManualSplit : null;
             var oldPieces = previous is not null
                 ? Frames.Where(frame => frame.Params.ManualSplitParentId == previous.Id).ToArray() : [];
-            var sample = CalibrationRegionInFile(target.Params.CalibrationRegion, target.Params.CropRect);
-            updates.Add((target, BuildSplitPieces(target, layout, regions, oldPieces, sample), oldPieces));
+            var pieces = BuildSplitPieces(target, layout, regions, oldPieces);
+            foreach (var piece in pieces) piece.AutomaticallySplit = automatic;
+            updates.Add((target, pieces, oldPieces));
         }
         return ApplySplitReplacements(updates);
     }
 
     private static List<RollFrame> BuildSplitPieces(RollFrame target, ManualSplitLayout layout,
         IReadOnlyList<(double X, double Y, double W, double H)> regions, RollFrame[] oldPieces,
-        (double X, double Y, double W, double H)? sample, bool preserveExistingCrop = true)
+        bool preserveExistingCrop = true)
     {
         var p = target.Params;
         var next = layout with
@@ -374,7 +400,7 @@ public partial class MainViewModel
                 || (frame.Params.CropRect == crop && frame.Params.QuarterTurns == p.QuarterTurns
                     && frame.Params.FlipH == p.FlipH && frame.Params.FlipV == p.FlipV && frame.Params.Rotation == p.Rotation)));
             var parameters = (existing ?? target).Params.Clone();
-            parameters.CalibrationRegion = existing?.Params.CalibrationRegion ?? sample;
+            parameters.CalibrationRegion = null;
             if (existing is null)
             {
                 parameters.CropRect = crop;
@@ -384,22 +410,28 @@ public partial class MainViewModel
             }
             parameters.ManualSplit = next;
             parameters.ManualSplitParentId = next.Id;
-            pieces.Add(new RollFrame(target.Path, target.IsVirtual)
+            var piece = new RollFrame(target.Path, target.IsVirtual)
             {
                 Params = parameters,
+                InitialSprocketThreshold = target.InitialSprocketThreshold,
                 SourceFingerprint = target.SourceFingerprint,
-            });
+            };
+            if ((existing ?? target).MatchesAutoDensity(parameters)) piece.RememberAutoDensity();
+            pieces.Add(piece);
         }
         return pieces;
     }
 
-    private int ApplySplitReplacements(IReadOnlyList<(RollFrame Source, List<RollFrame> Pieces, RollFrame[] OldPieces)> updates)
+    private int ApplySplitReplacements(IReadOnlyList<(RollFrame Source, List<RollFrame> Pieces, RollFrame[] OldPieces)> updates,
+        Action? publishParameters = null)
     {
         if (updates.Count == 0) return 0;
         BeginStructuralEdit();
         _thumbCts?.Cancel();
         _warmCts?.Cancel();
         CancelRollAnalysis();
+        publishParameters?.Invoke();
+        UseComposedFrameForCalibration();
         RollFrame? current = CurrentFrame;
         RollFrame? selected = current;
         _reordering = true;

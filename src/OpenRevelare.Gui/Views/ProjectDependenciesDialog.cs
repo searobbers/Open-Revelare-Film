@@ -15,13 +15,12 @@ internal sealed class ProjectDependenciesDialog : Window
         Width = 720; Height = 520; MinWidth = 380; MinHeight = 260;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         var root = new DockPanel { Margin = new Thickness(20) };
-        var actions = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
         var close = new Button { Content = Loc.T("关闭"), IsCancel = true };
         close.Click += (_, _) => Close(false);
-        var save = new Button { Content = Loc.T("导出依赖清单…"), Margin = new Thickness(8, 0, 0, 0), Classes = { "primary" } };
+        var save = new Button { Content = Loc.T("导出依赖清单…"), Classes = { "primary" } };
         save.Click += (_, _) => Close(true);
-        var copy = new Button { Content = Loc.T("复制全部"), Margin = new Thickness(8, 0, 0, 0) };
-        actions.Children.Add(close); actions.Children.Add(copy); actions.Children.Add(save);
+        var copy = new Button { Content = Loc.T("复制全部") };
+        var actions = DialogLayout.Actions(close, copy, save);
         DockPanel.SetDock(actions, Dock.Bottom); root.Children.Add(actions);
         string Role(ProjectDependencies.Kind role) => role switch
         {

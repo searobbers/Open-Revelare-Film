@@ -28,7 +28,7 @@ public sealed class FrameReportDialog : Window
             IsReadOnly = true,
             AcceptsReturn = true,
             TextWrapping = TextWrapping.NoWrap,
-            FontFamily = new FontFamily("Consolas, Menlo, DejaVu Sans Mono, monospace"),
+            FontFamily = Services.UiFonts.Monospace,
             FontSize = 12,
             // The report is read, not edited; a caret that can be placed is what makes a single
             // line selectable, which is the other thing people do with it.

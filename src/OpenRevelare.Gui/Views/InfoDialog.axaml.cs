@@ -110,8 +110,7 @@ public partial class InfoDialog : Window
     /// </summary>
     private static InfoDialog Monospace(InfoDialog dlg)
     {
-        dlg.BodyText.FontFamily =
-            new FontFamily("Consolas, Cascadia Code, DejaVu Sans Mono, PingFang SC, Microsoft YaHei, monospace");
+        dlg.BodyText.FontFamily = Services.UiFonts.Monospace;
         return dlg;
     }
 
@@ -122,11 +121,11 @@ public partial class InfoDialog : Window
         return this;
     }
 
-    public static InfoDialog About() => new InfoDialog(Loc.T("关于 OpenRevelare"),
-        $"OpenRevelare v{Version}\n\n" + Loc.T(
+    public static InfoDialog About() => new InfoDialog(Loc.T("关于 Open-Revelare-Film"),
+        $"Open-Revelare-Film v{Version}\n\n" + Loc.T(
         "彩色负片去色罩工具，C# / .NET 8 + Avalonia。\n\n" +
         "自由软件，以 GNU GPL v3 授权发布，随包附有完整许可文本。\n" +
-        "源码：https://github.com/Toshihiko-Lin/Open-Revelare\n\n" +
+        "源码：https://github.com/searobbers/Open-Revelare-Film\n\n" +
         "开源组件：\n" +
         "· Avalonia UI（MIT）\n" +
         "· BitMiracle.LibTiff.NET（BSD）— 16-bit TIFF\n" +
@@ -136,7 +135,7 @@ public partial class InfoDialog : Window
         "· CommunityToolkit.Mvvm（MIT）\n\n" +
         // LGPL-2.1 的 LibRaw 要求随二进制给出许可声明，光在这里列个名字不够，
         // 完整文本随包分发（Windows 在安装目录、Linux 在 AppImage 内、mac 在
-        // OpenRevelare.app/Contents/Resources）。这一行是指路牌，别删。
+        // Open-Revelare-Film.app/Contents/Resources）。这一行是指路牌，别删。
         "完整第三方声明见随附的 THIRD_PARTY_NOTICES.txt。\n\n" +
         "「智能色偏修正」用到的 net_awb.onnx 权重（Deep White-Balance Editing,\n" +
         "CVPR 2020）按 CC BY-NC-SA 4.0 单独授权，不在本程序的 GPL-3.0 范围内。默认安装包不含模型权重，首次使用时确认许可后从 GitHub／Gitee 另行下载；ONNX 推理运行库仍随包提供。") +

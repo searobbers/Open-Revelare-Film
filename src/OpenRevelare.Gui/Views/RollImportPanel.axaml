@@ -1,0 +1,91 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:i18n="using:OpenRevelare.Gui.Markup"
+             xmlns:ctl="using:OpenRevelare.Gui.Controls"
+             x:Class="OpenRevelare.Gui.Views.RollImportPanel">
+    <UserControl.Styles>
+        <Style Selector="Button.chooseImportFiles">
+            <Setter Property="Background" Value="White" />
+            <Setter Property="Foreground" Value="Black" />
+        </Style>
+        <Style Selector="Button.chooseImportFiles:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                         Button.chooseImportFiles:pressed /template/ ContentPresenter#PART_ContentPresenter,
+                         Button.chooseImportFiles:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="White" />
+            <Setter Property="Foreground" Value="Black" />
+        </Style>
+    </UserControl.Styles>
+    <StackPanel Spacing="12" Grid.IsSharedSizeScope="True">
+        <StackPanel Name="DestinationRow" Orientation="Horizontal" Spacing="16" IsVisible="False">
+            <RadioButton Name="NewRollChoice" GroupName="destination" Content="{i18n:T '新建卷'}" IsChecked="True" />
+            <RadioButton Name="CurrentRollChoice" GroupName="destination" Content="{i18n:T '添加到当前卷'}" IsCheckedChanged="OnDestinationChanged" />
+        </StackPanel>
+        <Grid Name="ImportFileHeader">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" SharedSizeGroup="CaptureLightActions" />
+            </Grid.ColumnDefinitions>
+            <Grid ColumnDefinitions="*,Auto" HorizontalAlignment="Left" VerticalAlignment="Center">
+                <TextBlock Text="{i18n:T '拖入底片文件或文件夹'}" FontWeight="SemiBold"
+                           VerticalAlignment="Center" TextWrapping="Wrap" />
+                <Border Name="ImportFormatsHelp" Grid.Column="1" Width="24" Height="24" Margin="4,0,0,0"
+                        VerticalAlignment="Center" Background="Transparent"
+                        AutomationProperties.Name="{i18n:T '格式与要求'}"
+                        ToolTip.Placement="Bottom" ToolTip.ShowDelay="250">
+                    <ToolTip.Tip>
+                        <StackPanel Spacing="8" MaxWidth="360">
+                            <TextBlock TextWrapping="Wrap"
+                                       Text="{i18n:T '相机 RAW 的支持范围取决于机型和压缩方式。'}" />
+                            <TextBlock Name="RawFormatsHint" TextWrapping="Wrap" />
+                            <TextBlock TextWrapping="Wrap"
+                                       Text="{i18n:T 'TIFF 支持 8/16 位无符号整数或 32 位浮点，通道需交错存储。推荐 16 位 RGB。'}" />
+                            <TextBlock TextWrapping="Wrap"
+                                       Text="{i18n:T 'FFF 支持 Flextight RGB 扫描。相机后背的 FFF 按 RAW 导入。'}" />
+                            <TextBlock TextWrapping="Wrap"
+                                       Text="{i18n:T '扫描 DNG 须为未压缩的 16 位交错 RGB 或 RGBI，默认方向，无分块和额外 DNG 校正。不兼容的文件可转为 48 位 RGB TIFF。'}" />
+                            <TextBlock TextWrapping="Wrap"
+                                       Text="{i18n:T '红外除尘仅支持 VueScan RGBI DNG，不适用于传统银盐黑白胶片。'}" />
+                            <TextBlock TextWrapping="Wrap"
+                                       Text="{i18n:T '扫描时保留未反转的负片，并在 VueScan 中关闭 Raw save film。JPEG、PNG 和 HEIC 无法导入。'}" />
+                        </StackPanel>
+                    </ToolTip.Tip>
+                    <ctl:Icon Data="{StaticResource IcoHelp}" Foreground="{DynamicResource TextMuteBrush}"
+                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+            </Grid>
+            <Button Grid.Column="1" Name="FolderPickerButton" Classes="outline" Content="{i18n:T '选择文件夹…'}"
+                    Margin="8,0,6,0" IsVisible="False" Click="OnAddFolder" />
+            <Button Grid.Column="2" Name="ChooseFilesButton" Classes="primary chooseImportFiles" Content="{i18n:T '选择文件'}"
+                    Margin="3,0,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="OnAddFiles" />
+        </Grid>
+
+        <StackPanel Name="CaptureLightOptions" Spacing="8">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="CaptureLightActions" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{i18n:T '翻拍光源'}" FontSize="13" FontWeight="Medium" VerticalAlignment="Center" />
+                <ctl:SegmentedTrack Grid.Column="1" VerticalAlignment="Center">
+                    <Grid ColumnDefinitions="*,*">
+                        <Button Name="WhiteLightButton" Classes="outline canisterSegment selected" MinWidth="46" MinHeight="28"
+                                Padding="5,0" HorizontalAlignment="Stretch" Content="{i18n:T '白光'}" Click="OnSourceChanged" />
+                        <Button Grid.Column="1" Name="RgbLightButton" Classes="outline canisterSegment" MinWidth="46" MinHeight="28"
+                                Padding="5,0" HorizontalAlignment="Stretch" Content="RGB" Click="OnSourceChanged"
+                                AutomationProperties.Name="{i18n:T 'RGB 合成光'}"
+                                ToolTip.Tip="{i18n:T '分别拍摄红、绿、蓝参考图和空白灯板 RAW，放在同一文件夹。软件会自动识别，用于校正通道串扰。'}" />
+                    </Grid>
+                </ctl:SegmentedTrack>
+            </Grid>
+            <StackPanel Name="CalRow" IsVisible="False" Spacing="4">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBox Name="CalEdit" IsReadOnly="True" Margin="0,0,6,0"
+                             Watermark="{i18n:T '选择含 R/G/B 校正图的文件夹'}" />
+                    <Button Classes="outline" Grid.Column="1" Content="{i18n:T '选择…'}" Click="OnPickCal" />
+                </Grid>
+                <TextBlock Name="CalDetect" Classes="groupHint" TextWrapping="Wrap" IsVisible="False" />
+            </StackPanel>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

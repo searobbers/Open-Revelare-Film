@@ -104,14 +104,6 @@ public partial class MainWindow
     /// <summary>
     /// Puts the notice strip back over the viewer wherever nothing occludes it.
     ///
-    /// <para>
-    /// Before the native presenter existed, the crop banner floated inside the viewer
-    /// (<c>VerticalAlignment=Top</c>, no layout height of its own). Avalonia cannot draw over the
-    /// Windows child HWND, so the strip was given a row of its own — but that row was applied
-    /// unconditionally, and it costs real preview height: 58 px measured, enough to re-scale a
-    /// portrait frame mid-edit, on macOS and Linux which have no airspace problem at all. The
-    /// three cards are independent siblings, so the cost can be three rows.
-    /// </para>
     /// </summary>
     private void UpdateNoticeStripPlacement()
     {
@@ -382,7 +374,8 @@ public partial class MainWindow
                 new PreviewSize(logicalWidth, logicalHeight),
                 renderScaling,
                 _zoom,
-                new PreviewPoint(_pan.X, _pan.Y));
+                new PreviewPoint(_pan.X, _pan.Y),
+                insetLogical: _manualSplit is null ? 0d : SplitScissorsMargin);
             PresentationPixelRect imageDestination = RoundUnclipped(geometry.DisplayedImagePhysical);
             overlays.Add(new PresentationOverlay(baseScene, imageDestination));
 
@@ -420,10 +413,10 @@ public partial class MainWindow
                     clipping.WithReferenceWhiteScale(referenceWhiteScale), imageDestination));
             }
 
-            AddCropPrimitives(primitives, geometry, renderScaling);
-            AddManualSplitPrimitives(primitives, geometry, backgroundColor, renderScaling);
             AddCalibrationRegionPrimitives(primitives, geometry, renderScaling);
-            AddTransientSelectionPrimitives(primitives, geometry, renderScaling);
+            AddManualSplitPrimitives(primitives, geometry, backgroundColor, renderScaling);
+            AddCropPrimitives(primitives, geometry, renderScaling);
+            AddTransientSelectionPrimitives(primitives, renderScaling);
         }
 
         return new WindowsPresentationSnapshot(
@@ -456,9 +449,6 @@ public partial class MainWindow
         // what escapes pointer dispatch "unwinds past the message loop and kills the process".
         // The Avalonia renderer never had the problem: RenderCropFrame clamps with Math.Max(0, w)
         // and a zero-sized Rectangle simply draws nothing.
-        //
-        // AddTransientSelectionPrimitives already guards its own rect this way; this is the same
-        // guard on the path that was missing it.
         if (crop.W <= 0d || crop.H <= 0d) return;
 
         PreviewRect image = geometry.DisplayedImagePhysical;
@@ -494,7 +484,7 @@ public partial class MainWindow
 
         double handle = HandleScreenSize * renderScaling;
         double half = handle / 2d;
-        foreach (PreviewPoint center in CropHandleCenters(frame))
+        foreach (PreviewPoint center in FrameHandleCenters(frame))
         {
             var bounds = new PreviewRect(center.X - half, center.Y - half, handle, handle);
             primitives.Add(new PresentationSolidRect(bounds, SrgbPremultiplied(PreviewOverlayStyle.HandleFill)));
@@ -507,26 +497,8 @@ public partial class MainWindow
 
     private void AddTransientSelectionPrimitives(
         List<PresentationRasterPrimitive> primitives,
-        PreviewViewportGeometry geometry, double renderScaling)
+        double renderScaling)
     {
-        if (SelRect.IsVisible && SelRect.Width > 0d && SelRect.Height > 0d)
-        {
-            PreviewRect bounds = TransformOverlayRect(
-                Canvas.GetLeft(SelRect),
-                Canvas.GetTop(SelRect),
-                SelRect.Width,
-                SelRect.Height,
-                renderScaling);
-            if (_mode == SampleMode.CalibrationRegion)
-                AddDashedCalibrationOutline(primitives, bounds, geometry.ViewportPhysicalSize, renderScaling);
-            else
-            {
-                primitives.Add(new PresentationSolidRect(bounds, SrgbPremultiplied(PreviewOverlayStyle.MarqueeFill)));
-                primitives.Add(new PresentationRectOutline(bounds, PreviewOverlayStyle.FrameStrokeThickness * renderScaling,
-                    SrgbPremultiplied(PreviewOverlayStyle.Marquee)));
-            }
-        }
-
         if (SelLine.IsVisible)
         {
             primitives.Add(new PresentationLine(
@@ -573,22 +545,11 @@ public partial class MainWindow
         }
     }
 
-    private PreviewRect TransformOverlayRect(
-        double x,
-        double y,
-        double width,
-        double height,
-        double renderScaling) => new(
-            ((x * _zoom) + _pan.X) * renderScaling,
-            ((y * _zoom) + _pan.Y) * renderScaling,
-            width * _zoom * renderScaling,
-            height * _zoom * renderScaling);
-
     private PreviewPoint TransformOverlayPoint(Point point, double renderScaling) => new(
         ((point.X * _zoom) + _pan.X) * renderScaling,
         ((point.Y * _zoom) + _pan.Y) * renderScaling);
 
-    private static IEnumerable<PreviewPoint> CropHandleCenters(PreviewRect frame)
+    private static IEnumerable<PreviewPoint> FrameHandleCenters(PreviewRect frame)
     {
         double centerX = frame.X + frame.Width / 2d;
         double centerY = frame.Y + frame.Height / 2d;
@@ -741,7 +702,7 @@ public partial class MainWindow
     private string BuildWindowsColorDiagnostics(Exception? compositionError = null)
     {
         var text = new StringBuilder();
-        text.AppendLine("OpenRevelare color diagnostics");
+        text.AppendLine("Open-Revelare-Film color diagnostics");
         text.AppendLine($"Generated: {DateTimeOffset.Now:O}");
         text.AppendLine(Vm?.BuildRenderColorDiagnostics() ?? "Rendered frame: unavailable");
 

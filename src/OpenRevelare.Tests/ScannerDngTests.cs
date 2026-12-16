@@ -49,7 +49,7 @@ public sealed class ScannerDngTests
         {
             Assert.True(ScannerDng.IsScannerDng(path));
             Assert.False(RawDecode.IsRawExtension(path));
-            Assert.True(ImportDialog.IsScan(path));
+            Assert.True(RollImportPanel.IsScan(path));
             Assert.Equal((2,2), TiffIO.ReadTiffSize(path));
             Assert.Equal(samples == 4, InfraredDust.HasSupportedInfrared(path));
             if (samples == 4)
@@ -77,7 +77,7 @@ public sealed class ScannerDngTests
     public void Camera_dng_with_rgb_preview_stays_on_raw_path()
     {
         string path = Fixture(software: "Adobe DNG Converter", cfa: true, samples: 3);
-        try { Assert.True(RawDecode.IsRawExtension(path)); Assert.False(ImportDialog.IsScan(path));
+        try { Assert.True(RawDecode.IsRawExtension(path)); Assert.False(RollImportPanel.IsScan(path));
             Assert.False(InfraredDust.HasSupportedInfrared(path)); }
         finally { File.Delete(path); }
     }

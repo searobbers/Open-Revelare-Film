@@ -12,12 +12,27 @@ Where a component is licensed under the LGPL, users may replace it with a
 compatible (including modified) version by substituting the corresponding
 file in the installation directory.
 
+Film edge lettering, dot patterns and geometry adapted on 2026-12-15 from
+JamesQiu2005/SpektraLab (GPL-3.0-or-later), FilmGeometry.swift, FilmLayout.swift
+and FilmEdgeStock.swift. Ported to C# / Avalonia for multi-frame roll previews.
+https://github.com/JamesQiu2005/SpektraLab/tree/2be4d3be0514486039ca9f97a4f2f8ce43354b43/app/SpektraLab/Sources/FilmEdge
+
 Film index cover layout and drawing geometry adapted from film-index-generator:
 https://github.com/Judian99/film-index-generator
 
-Original canister images and product metadata are from the Canister Library
+Original Canister Library artwork and metadata are from the collection
 maintained by ohsobrkn, snapshot 7b290662ca38049021a49f5318633ea944d207bf:
 https://github.com/ohsobrkn/canister-library
+
+Additional 120 roll and 135 cartridge artwork marked AI Pixel in the
+catalog uses the respective Kodak Gold 200 images as visual references.
+The two ROSFILM labels are based on the Canister Library artwork. Other
+product references are from Analogue Wonderland. The reconstructed labels
+may differ from the actual products. Brand names
+and trademarks belong to their respective owners. Individual product links
+are recorded in the canister catalog under sourceUrl.
+https://analoguewonderland.co.uk/collections/120-film
+https://analoguewonderland.co.uk/collections/buy-35mm-film
 
 Film-index-generator license:
 

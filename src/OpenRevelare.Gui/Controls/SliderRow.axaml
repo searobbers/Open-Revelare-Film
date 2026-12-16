@@ -11,19 +11,21 @@
         <Style Selector="ctl|SliderRow:modified TextBlock#LabelText">
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
         </Style>
-        <Style Selector="ctl|SliderRow:modified NumericUpDown#Spin">
+        <Style Selector="ctl|SliderRow:modified TextBlock#ValueText">
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
         </Style>
-        <Style Selector="ctl|SliderRow NumericUpDown#Spin">
-            <Setter Property="Foreground" Value="{DynamicResource TextDimBrush}" />
-        </Style>
     </UserControl.Styles>
-    <!-- 标签（双击重置）| 滑条 | 数字框 —— 复刻 Python _make_row 布局 -->
+    <!-- 标签（双击重置）| 滑条 | 数值（单击编辑） -->
     <!-- Auto, not a fixed width: 「曝光」 is two glyphs and "Exposure" is eight, so a width
          that fits the Chinese label clips the English one. The MinWidth is the panel's shared
          LabelColumn, which is what lines this row's slider up with every other control in the
          panel — the pickers and the crop preset break at the same x. -->
-    <Grid ColumnDefinitions="Auto,*,70" Margin="0,2">
+    <Grid Margin="0,2">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" SharedSizeGroup="SliderLabels" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="70" />
+        </Grid.ColumnDefinitions>
         <TextBlock Name="LabelText"
                    Grid.Column="0"
                    Text="{Binding Label, ElementName=Root}"
@@ -51,15 +53,20 @@
                     Value="{Binding Value, ElementName=Root, Mode=TwoWay}"
                     VerticalAlignment="Center" />
         </Grid>
-        <NumericUpDown Name="Spin"
-                       Grid.Column="2"
-                       Minimum="{Binding Minimum, ElementName=Root}"
-                       Maximum="{Binding Maximum, ElementName=Root}"
-                       Value="{Binding SpinValue, ElementName=Root, Mode=TwoWay}"
-                       Increment="{Binding Increment, ElementName=Root}"
-                       FormatString="{Binding FormatString, ElementName=Root}"
-                       ShowButtonSpinner="False"
-                       VerticalAlignment="Center"
-                       HorizontalContentAlignment="Right" />
+        <Panel Grid.Column="2" Height="32" VerticalAlignment="Center">
+            <Button Name="ValueButton" Click="OnValueClick" HorizontalAlignment="Stretch" HorizontalContentAlignment="Right"
+                    Classes="sliderValue" Background="Transparent" Padding="6,0" MinHeight="0"
+                    AutomationProperties.Name="{Binding Label, ElementName=Root}"
+                    ToolTip.Tip="{i18n:T '单击修改数值'}">
+                <TextBlock Name="ValueText" Classes="readout" TextWrapping="NoWrap" />
+            </Button>
+            <TextBox Name="ValueEditor" Classes="sliderValueEditor" IsVisible="False"
+                     HorizontalAlignment="Right" VerticalAlignment="Center" VerticalContentAlignment="Center"
+                     TextAlignment="Right" MinWidth="20" MinHeight="0" Margin="0,0,2,0"
+                     Padding="4,1" BorderThickness="1" CornerRadius="4"
+                     FontFamily="{DynamicResource MonospaceFont}" FontSize="{DynamicResource FontSm}"
+                     AutomationProperties.Name="{Binding Label, ElementName=Root}"
+                     KeyDown="OnValueEditorKeyDown" LostFocus="OnValueEditorLostFocus" />
+        </Panel>
     </Grid>
 </UserControl>

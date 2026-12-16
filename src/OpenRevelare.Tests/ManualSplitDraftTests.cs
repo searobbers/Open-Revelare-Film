@@ -85,6 +85,38 @@ public sealed class ManualSplitDraftTests
         Assert.Empty(draft.Regions);
     }
 
+    [Fact]
+    public void Clearing_automatic_cuts_preserves_manual_lines_added_before_and_after_detection()
+    {
+        var draft = new ManualSplitDraft(Scene(200, 200, (_, _) => false), null);
+        draft.AddLine(horizontal: false, 0.2);
+        draft.AddFilmBaseBands([new(false, 0.4, 0.6), new(true, 0.3, 0.5)]);
+        draft.MoveLine(new(false, 1), 0.45);
+        draft.RemoveLine(new(false, 2));
+        draft.AddLine(horizontal: false, 0.6);
+        draft.AddLine(horizontal: true, 0.8);
+
+        draft.ClearAutomaticCuts();
+
+        Assert.Equal(new[] { 0.2, 0.6 }, draft.Vertical);
+        Assert.Equal(0.8, Assert.Single(draft.Horizontal));
+    }
+
+    [Fact]
+    public void Clearing_automatic_cuts_releases_an_auto_mask_between_manual_lines()
+    {
+        var draft = new ManualSplitDraft(Scene(200, 200, (_, _) => false), null);
+        draft.AddLine(horizontal: false, 0.3);
+        draft.AddLine(horizontal: false, 0.7);
+        draft.AddFilmBaseBands([new(false, 0.3, 0.7)]);
+        Assert.True(draft.Regions[1].Discarded);
+
+        draft.ClearAutomaticCuts();
+
+        Assert.Equal(new[] { 0.3, 0.7 }, draft.Vertical);
+        Assert.False(draft.Regions[1].Discarded);
+    }
+
     private static PresentationScene Scene(int width, int height, Func<int, int, bool> black) =>
         GrayscaleScene(width, height, (x, y) => black(x, y) ? (byte)8 : (byte)128);
 

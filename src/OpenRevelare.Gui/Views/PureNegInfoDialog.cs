@@ -16,6 +16,7 @@ internal sealed class PureNegInfoDialog : Window
 
     public PureNegInfoDialog(bool download = false)
     {
+        Classes.Add("hasHeading");
         Title = Loc.T(download ? "安装可选 PURENeg 除尘组件" : "PURE Neg · 来源与许可");
         Width = 600; MinWidth = 380; Height = 660; MinHeight = 380;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -33,7 +34,7 @@ internal sealed class PureNegInfoDialog : Window
         body.Children.Add(ProjectLink(Loc.T("film-dust 底层引擎"), FilmDustUrl));
         if (download)
             body.Children.Add(Text(Loc.T("将下载当前平台的 PURENeg 除尘引擎、模型和运行库。GitHub 不可用时自动尝试 Gitee 国内镜像。组件保存在用户数据目录，升级后保留。")));
-        body.Children.Add(Text(Loc.T("模型及运行库的其他第三方许可与来源声明随组件保留，包括 Node.js、ONNX Runtime 和 torchvision 等；不改变 OpenRevelare 自身的 GPL-3.0 许可证。")));
+        body.Children.Add(Text(Loc.T("模型及运行库的其他第三方许可与来源声明随组件保留，包括 Node.js、ONNX Runtime 和 torchvision 等；不改变 Open-Revelare-Film 自身的 GPL-3.0 许可证。")));
         using var licenses = new StreamReader(AssetLoader.Open(new Uri("avares://OpenRevelare/Assets/pureneg/licenses.txt")));
         body.Children.Add(new Expander
         {

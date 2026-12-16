@@ -14,7 +14,7 @@ public partial class MainWindow
         vm.StatusText = Loc.T("正在准备采集校准输入…");
         try
         {
-            string directory = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(config.Paths[0]))!, "OpenRevelare-capture");
+            string directory = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(config.Paths[0]))!, "Open-Revelare-Film-capture");
             var run = await Task.Run(() => OpenRevelare.Core.CaptureWorkflow.Prepare(profile, config.CaptureMode,
                 config.Paths, directory, engine, (done, count) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
                     vm.StatusText = Loc.F($"正在准备采集校准输入：{done}/{count}"))));
@@ -83,10 +83,7 @@ public partial class MainWindow
                     .ShowDialog(this);
             }
             if (files.Images.Length == 0) return;
-            var dialog = new ImportDialog(files.Images, canAddToCurrent: vm.HasImage);
-            if (await dialog.ShowDialog<bool>(this) != true || dialog.Result is not { } config) return;
-            if (dialog.AddToCurrent) await vm.AddImagesAsync(config.Paths);
-            else await ImportConfigurationAsync(config);
+            await ImportNewRollAsync(files.Images, canAddToCurrent: vm.HasImage);
         }
         catch (Exception ex)
         {

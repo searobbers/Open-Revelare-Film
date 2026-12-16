@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
+using Avalonia.Input;
 
 namespace OpenRevelare.Gui.Services;
 
@@ -9,9 +10,20 @@ internal static class WindowLayout
 {
     public static void Register() => Window.WindowOpenedEvent.AddClassHandler<Window>((window, _) =>
     {
-        if (window is not Views.MainWindow) window.Classes.Add("dialog");
+        if (window is not Views.MainWindow)
+        {
+            window.Classes.Add("dialog");
+            if (OperatingSystem.IsMacOS()) window.PointerPressed += DragDialog;
+        }
         Dispatcher.UIThread.Post(() => FitToScreen(window), DispatcherPriority.Loaded);
     });
+
+    private static void DragDialog(object? sender, PointerPressedEventArgs e)
+    {
+        if (sender is Window window && e.Source is Border { Name: "DialogDragArea" } bar &&
+            e.GetCurrentPoint(bar).Properties.PointerUpdateKind == PointerUpdateKind.LeftButtonPressed)
+            window.BeginMoveDrag(e);
+    }
 
     internal static void FitToScreen(Window window)
     {

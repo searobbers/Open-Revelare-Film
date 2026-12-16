@@ -38,7 +38,7 @@ public sealed partial class RollFrame : ObservableObject
     }
 
     /// <summary>Per-frame parameters — the single source of truth for this frame's edit.</summary>
-    private FrameParams _params = new();
+    private FrameParams _params = new() { CurvePreserveHue = false };
     public FrameParams Params
     {
         get => _params;
@@ -55,7 +55,15 @@ public sealed partial class RollFrame : ObservableObject
         }
     }
 
-    /// <summary>Compact film-strip state derived from the stored edit snapshot.</summary>
+    // Automatic commands are alternatives to copying their numeric results.
+    // Keep the automatic choice only while the measured endpoints still match.
+    private double[]? _autoDensity;
+    internal void RememberAutoDensity() => _autoDensity = Density(Params);
+    internal bool MatchesAutoDensity(FrameParams p) => _autoDensity?.SequenceEqual(Density(p)) == true;
+    private static double[] Density(FrameParams p) => [..p.TBase, ..p.DMinPerChannel, ..p.DMaxPerChannel];
+    internal bool AutomaticallySplit { get; set; }
+    internal double InitialSprocketThreshold { get; set; } = .9;
+
     public bool HasCalibration =>
         Params.DMinPerChannel.Any(v => Math.Abs(v) > 1e-6)
         || Params.DMaxPerChannel.Any(v => Math.Abs(v - 2.0) > 1e-6);
@@ -138,6 +146,6 @@ public sealed partial class RollFrame : ObservableObject
         p.CurvePointsR = new();
         p.CurvePointsG = new();
         p.CurvePointsB = new();
-        p.CurvePreserveHue = true;
+        p.CurvePreserveHue = false;
     }
 }

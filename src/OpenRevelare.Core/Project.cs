@@ -85,6 +85,9 @@ public static class Project
     {
         public string SourcePath = "";
         public bool IsVirtual;
+        // Optional edit provenance for the sync dialog. These do not affect rendering.
+        public bool AutoCalibrated;
+        public bool AutoSplit;
         public bool? LccEnabled;
         public string? SourceFingerprint;
         public FrameParams Params = new();
@@ -272,6 +275,7 @@ public static class Project
         {
             SourcePath = f.SourcePath, IsVirtual = f.IsVirtual, LccEnabled = f.LccEnabled,
             SourceFingerprint = f.SourceFingerprint, Params = f.Params.Clone(),
+            AutoCalibrated = f.AutoCalibrated, AutoSplit = f.AutoSplit,
         }).ToList(),
     };
 
@@ -600,6 +604,8 @@ public static class Project
             ["source_fingerprint"] = e.SourceFingerprint,
         };
 
+        if (e.AutoCalibrated) o["auto_calibrated"] = true;
+        if (e.AutoSplit) o["auto_split"] = true;
         return o;
     }
 
@@ -698,6 +704,7 @@ public static class Project
         return new Frame
         {
             SourcePath = src, IsVirtual = Bool(d, "is_virtual", false), Params = p,
+            AutoCalibrated = Bool(d, "auto_calibrated", false), AutoSplit = Bool(d, "auto_split", false),
             LccEnabled = d["lcc_enabled"]?.GetValue<bool>(),
             SourceFingerprint = d["source_fingerprint"]?.GetValue<string>(),
         };

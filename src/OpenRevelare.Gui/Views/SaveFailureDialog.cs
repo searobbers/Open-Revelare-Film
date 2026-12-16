@@ -1,6 +1,4 @@
-using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Layout;
 using OpenRevelare.Gui.Services;
 
 namespace OpenRevelare.Gui.Views;
@@ -11,11 +9,12 @@ internal sealed class SaveFailureDialog : Window
 {
     public SaveFailureDialog(string detail)
     {
+        Classes.Add("hasHeading");
         Title = Loc.T("工程尚未保存");
         Width = 580; MinWidth = 360; MinHeight = 220; MaxHeight = 520;
         SizeToContent = SizeToContent.Height;
         CanResize = false; WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        var actions = new WrapPanel { Orientation = Orientation.Horizontal };
+        var buttons = new List<Button>();
         foreach (var (label, choice) in new[]
         {
             (Loc.T("继续编辑"), SaveFailureChoice.Cancel),
@@ -24,13 +23,13 @@ internal sealed class SaveFailureDialog : Window
             (Loc.T("重试保存"), SaveFailureChoice.Retry),
         })
         {
-            var button = new Button { Content = label, Margin = new Thickness(0, 8, 8, 0) };
+            var button = new Button { Content = label };
             button.IsCancel = choice == SaveFailureChoice.Cancel;
             button.IsDefault = choice == SaveFailureChoice.Retry;
             if (choice == SaveFailureChoice.Retry) button.Classes.Add("primary");
             if (choice == SaveFailureChoice.Discard) button.Classes.Add("destructive");
             button.Click += (_, _) => Close(choice);
-            actions.Children.Add(button);
+            buttons.Add(button);
         }
         var details = new StackPanel
         {
@@ -43,10 +42,6 @@ internal sealed class SaveFailureDialog : Window
             },
         };
         // Recovery actions must remain reachable even when an error contains several long paths.
-        var root = new DockPanel { Margin = new Thickness(20) };
-        DockPanel.SetDock(actions, Dock.Bottom);
-        root.Children.Add(actions);
-        root.Children.Add(new ScrollViewer { Content = details });
-        Content = root;
+        Content = DialogLayout.Compose(details, DialogLayout.Actions(buttons.ToArray()));
     }
 }

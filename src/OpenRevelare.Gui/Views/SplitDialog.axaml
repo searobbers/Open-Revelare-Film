@@ -27,7 +27,7 @@
                                 <TextBlock Grid.Column="0" Text="{Binding FileName}" TextTrimming="CharacterEllipsis" />
                                 <TextBlock Grid.Column="1" Text="{Binding Summary}" Margin="6,0,0,0"
                                            Foreground="{DynamicResource TextMuteBrush}"
-                                           FontFamily="JetBrains Mono, Consolas, monospace" />
+                                           FontFamily="{DynamicResource MonospaceFont}" />
                             </Grid>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
@@ -40,7 +40,7 @@
                     <Button Grid.Column="1" Content="−" Click="OnFewerClick" Width="32" />
                     <TextBlock Grid.Column="2" Name="CountLbl" VerticalAlignment="Center" MinWidth="36"
                                HorizontalAlignment="Center" TextAlignment="Center"
-                               FontFamily="JetBrains Mono, Consolas, monospace" />
+                               FontFamily="{DynamicResource MonospaceFont}" />
                     <Button Grid.Column="3" Content="+" Click="OnMoreClick" Width="32" />
                     <CheckBox Grid.Column="5" Name="SkipChk" Content="{i18n:T '这条不分割'}" Click="OnSkipToggled" />
                 </Grid>
@@ -54,7 +54,7 @@
                             Value="0.15" PropertyChanged="OnMarginChanged" />
                     <TextBlock Grid.Column="2" Name="MarginLbl" VerticalAlignment="Center" MinWidth="46"
                                TextAlignment="Right" Margin="6,0,0,0"
-                               FontFamily="JetBrains Mono, Consolas, monospace" />
+                               FontFamily="{DynamicResource MonospaceFont}" />
                     <TextBlock Grid.Column="4" Name="MarginHintLbl" VerticalAlignment="Center" Margin="12,0,0,0"
                                Foreground="{DynamicResource TextMuteBrush}" FontSize="11"
                                TextTrimming="CharacterEllipsis" />
@@ -85,7 +85,7 @@
                             Margin="12,0,0,0" ToolTip.Tip="{i18n:T '缩小'}" />
                     <TextBlock Grid.Column="3" Name="ZoomLbl" VerticalAlignment="Center" MinWidth="52"
                                TextAlignment="Center" Text="100%"
-                               FontFamily="JetBrains Mono, Consolas, monospace" />
+                               FontFamily="{DynamicResource MonospaceFont}" />
                     <Button Grid.Column="4" Classes="icon" Content="+" Click="OnZoomInClick"
                             ToolTip.Tip="{i18n:T '放大'}" />
                     <Button Grid.Column="5" Content="{i18n:T '复位'}" Click="OnZoomResetClick"

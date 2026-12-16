@@ -15,25 +15,32 @@ namespace OpenRevelare.Gui.Controls;
 /// </summary>
 public sealed class CurveCanvas : Control
 {
-    private const double Pad = 14, HitRadius = 9, CurveSamples = 256;
+    private const double Pad = 8, HitRadius = 9;
+    private const int CurveSamples = 256;
 
-    // Built once and shared. Only reassigned when the hovered point actually changes, so this
-    // was never the per-event leak the crop overlay had — but a Cursor still wraps a platform
-    // resource freed only by its finalizer, and there is no reason to make new ones.
     private static readonly Cursor HandCursor = new(StandardCursorType.Hand);
     private static readonly Cursor ArrowCursor = new(StandardCursorType.Arrow);
 
-    private static readonly IBrush COuter = new SolidColorBrush(Color.FromRgb(21, 23, 26));
-    private static readonly IBrush CPlot = new SolidColorBrush(Color.FromRgb(35, 38, 42));
-    private static readonly IPen PBorder = new Pen(new SolidColorBrush(Color.FromRgb(52, 55, 60)), 1);
-    private static readonly IPen PGrid = new Pen(new SolidColorBrush(Color.FromRgb(46, 49, 54)), 1);
-    private static readonly IPen PGridMid = new Pen(new SolidColorBrush(Color.FromRgb(58, 62, 68)), 1);
+    public static readonly StyledProperty<IBrush> PlotBrushProperty =
+        AvaloniaProperty.Register<CurveCanvas, IBrush>(nameof(PlotBrush), Brushes.Transparent);
+    public static readonly StyledProperty<IBrush> GridBrushProperty =
+        AvaloniaProperty.Register<CurveCanvas, IBrush>(nameof(GridBrush), Brushes.Gray);
+    public static readonly StyledProperty<IBrush> ReferenceBrushProperty =
+        AvaloniaProperty.Register<CurveCanvas, IBrush>(nameof(ReferenceBrush), Brushes.Gray);
+    public static readonly StyledProperty<IBrush> CurveBrushProperty =
+        AvaloniaProperty.Register<CurveCanvas, IBrush>(nameof(CurveBrush), Brushes.White);
+
+    static CurveCanvas() => AffectsRender<CurveCanvas>(PlotBrushProperty, GridBrushProperty, ReferenceBrushProperty, CurveBrushProperty);
+
+    public IBrush PlotBrush { get => GetValue(PlotBrushProperty); set => SetValue(PlotBrushProperty, value); }
+    public IBrush GridBrush { get => GetValue(GridBrushProperty); set => SetValue(GridBrushProperty, value); }
+    public IBrush ReferenceBrush { get => GetValue(ReferenceBrushProperty); set => SetValue(ReferenceBrushProperty, value); }
+    public IBrush CurveBrush { get => GetValue(CurveBrushProperty); set => SetValue(CurveBrushProperty, value); }
 
     private List<Point> _points = new();
     private int? _dragIdx, _hoverIdx;
+    private Vector _grabOffset;
     private float[]? _hist;   // normalised [0,1] backdrop histogram (x = input level)
-
-    public Color CurveColor { get; set; } = Colors.White;
 
     /// <summary>Normalised [0,1] histogram drawn behind the curve; null = none.</summary>
     public void SetHistogram(float[]? hist) { _hist = hist; InvalidateVisual(); }
@@ -51,8 +58,10 @@ public sealed class CurveCanvas : Control
     /// <summary>Bind the canvas to a channel's point list (shared reference — edits write through).</summary>
     public void SetPoints(List<Point> pts)
     {
+        FinishDrag();
         _points = pts;
-        _dragIdx = _hoverIdx = null;
+        _hoverIdx = null;
+        Cursor = ArrowCursor;
         // A different channel (or frame) is a different curve: whether ITS ends are materialised
         // is its own business, decided the next time this one is clicked.
         _hasEndpoints = false;
@@ -124,8 +133,10 @@ public sealed class CurveCanvas : Control
         // an empty list is what the params treat as untouched, and a stored (0,0)/(1,1) pair
         // would make every reset frame look edited. The endpoints reappear the moment the canvas
         // is clicked, via EnsureEndpoints.
+        FinishDrag();
         _points.Clear();
-        _dragIdx = _hoverIdx = null;
+        _hoverIdx = null;
+        Cursor = ArrowCursor;
         _hasEndpoints = false;   // emptied: the ends are seeded again on the next click
         PointsChanged?.Invoke(this, EventArgs.Empty);
         InvalidateVisual();
@@ -154,14 +165,17 @@ public sealed class CurveCanvas : Control
 
     private int? Hit(Point pos)
     {
-        for (int i = 0; i < _points.Count; i++)
+        int count = _points.Count == 0 ? 2 : _points.Count;
+        for (int i = 0; i < count; i++)
         {
-            Point wp = ToWidget(_points[i].X, _points[i].Y);
-            double dx = pos.X - wp.X, dy = pos.Y - wp.Y;
-            if (dx * dx + dy * dy <= HitRadius * HitRadius) return i;
+            Point p = HandlePoint(i);
+            var offset = pos - ToWidget(p.X, p.Y);
+            if (offset.X * offset.X + offset.Y * offset.Y <= HitRadius * HitRadius) return i;
         }
         return null;
     }
+
+    private Point HandlePoint(int index) => _points.Count == 0 ? new Point(index, index) : _points[index];
 
     // ── interaction ────────────────────────────────────────────────────────────
     protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -194,6 +208,8 @@ public sealed class CurveCanvas : Control
         if (Hit(pos) is int idx)
         {
             _dragIdx = idx;
+            Point point = _points[idx];
+            _grabOffset = pos - ToWidget(point.X, point.Y);
             EditBegan?.Invoke(this, EventArgs.Empty);
         }
         else if (Plot().Contains(pos))
@@ -207,10 +223,11 @@ public sealed class CurveCanvas : Control
             if (at < 0) at = _points.Count;
             _points.Insert(at, new Point(ux, uy));
             _dragIdx = at;
+            _grabOffset = default;
             EditBegan?.Invoke(this, EventArgs.Empty);
             PointsChanged?.Invoke(this, EventArgs.Empty);
         }
-        e.Pointer.Capture(this);
+        if (_dragIdx is not null) e.Pointer.Capture(this);
         InvalidateVisual();
         e.Handled = true;
     }
@@ -220,7 +237,7 @@ public sealed class CurveCanvas : Control
         Point pos = e.GetPosition(this);
         if (_dragIdx is int di)
         {
-            var (ux, uy) = ToUnit(pos);
+            var (ux, uy) = ToUnit(pos - _grabOffset);
             if (IsEndpoint(di))
             {
                 // An endpoint owns one axis and is pinned on the other, exactly as Lightroom's
@@ -268,101 +285,84 @@ public sealed class CurveCanvas : Control
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
-        e.Pointer.Capture(null);
-        if (_dragIdx is not null)
-        {
-            _dragIdx = null;
-            EditEnded?.Invoke(this, EventArgs.Empty);
-            InvalidateVisual();
-        }
+        if (e.Pointer.Captured == this) e.Pointer.Capture(null);
+        FinishDrag();
+    }
+
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e) => FinishDrag();
+
+    protected override void OnPointerExited(PointerEventArgs e)
+    {
+        base.OnPointerExited(e);
+        _hoverIdx = null;
+        Cursor = ArrowCursor;
+        InvalidateVisual();
+    }
+
+    private void FinishDrag()
+    {
+        if (_dragIdx is null) return;
+        _dragIdx = null;
+        EditEnded?.Invoke(this, EventArgs.Empty);
+        InvalidateVisual();
     }
 
     // ── rendering ──────────────────────────────────────────────────────────────
     public override void Render(DrawingContext ctx)
     {
         Rect r = Plot();
-        ctx.FillRectangle(COuter, new Rect(0, 0, Bounds.Width, Bounds.Height));
-        ctx.DrawRectangle(CPlot, null, r, 4, 4);
+        ctx.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));
+        ctx.DrawRectangle(PlotBrush, null, r, 6, 6);
 
-        // Histogram backdrop (behind grid), filled silhouette.
         if (_hist is { Length: > 1 } h)
         {
-            var histGeo = new StreamGeometry();
-            using (var gc = histGeo.Open())
+            var histogram = new StreamGeometry();
+            using (var gc = histogram.Open())
             {
-                gc.BeginFigure(new Point(r.Left, r.Bottom), true);
+                gc.BeginFigure(r.BottomLeft, true);
                 for (int i = 0; i < h.Length; i++)
                 {
                     double x = r.Left + (double)i / (h.Length - 1) * r.Width;
                     double y = r.Bottom - Math.Clamp(h[i], 0.0, 1.0) * r.Height * 0.92;
                     gc.LineTo(new Point(x, y));
                 }
-                gc.LineTo(new Point(r.Right, r.Bottom));
+                gc.LineTo(r.BottomRight);
                 gc.EndFigure(true);
             }
-            ctx.DrawGeometry(new SolidColorBrush(Color.FromRgb(140, 146, 152), 0.22), null, histGeo);
+            using (ctx.PushClip(new RoundedRect(r, 6)))
+            using (ctx.PushOpacity(0.17))
+                ctx.DrawGeometry(CurveBrush, null, histogram);
         }
 
-        // Grid (quarter divisions, brighter centre cross).
+        var grid = new Pen(GridBrush);
         for (int i = 1; i < 4; i++)
         {
-            double frac = i / 4.0;
-            IPen pen = i == 2 ? PGridMid : PGrid;
-            double x = r.Left + frac * r.Width, y = r.Top + frac * r.Height;
-            ctx.DrawLine(pen, new Point(x, r.Top), new Point(x, r.Bottom));
-            ctx.DrawLine(pen, new Point(r.Left, y), new Point(r.Right, y));
+            double fraction = i / 4.0;
+            double x = r.Left + fraction * r.Width, y = r.Top + fraction * r.Height;
+            ctx.DrawLine(grid, new Point(x, r.Top), new Point(x, r.Bottom));
+            ctx.DrawLine(grid, new Point(r.Left, y), new Point(r.Right, y));
         }
 
-        // Identity diagonal (dashed).
-        var diagPen = new Pen(new SolidColorBrush(Color.FromRgb(90, 95, 102)), 1)
-        { DashStyle = new DashStyle(new double[] { 4, 4 }, 0) };
-        ctx.DrawLine(diagPen, ToWidget(0, 0), ToWidget(1, 1));
+        if (_points.Count > 0)
+            ctx.DrawLine(new Pen(ReferenceBrush, 1, DashStyle.Dash), r.BottomLeft, r.TopRight);
+        ctx.DrawGeometry(null, new Pen(CurveBrush, 1.6), BuildCurveGeometry());
 
-        // Curve (glow underlay + crisp stroke).
-        var geo = BuildCurveGeometry();
-        var glow = new Pen(new SolidColorBrush(CurveColor, 0.18), 5);
-        var stroke = new Pen(new SolidColorBrush(CurveColor), 1.8);
-        ctx.DrawGeometry(null, glow, geo);
-        ctx.DrawGeometry(null, stroke, geo);
-
-        // Control points (ring; hover/drag emphasis).
-        var ringFill = CPlot;
-        var chanBrush = new SolidColorBrush(CurveColor);
-        var innerPen = new Pen(new SolidColorBrush(Color.FromRgb(20, 22, 24)), 1.5);
-        // The two ends are drawn as squares so they read as what they are — the black and white
-        // points, which behave differently from the round interior points (they are pinned to
-        // their edge and cannot be deleted).
-        for (int i = 0; i < _points.Count; i++)
+        var ring = new Pen(CurveBrush, 1.5);
+        var activeOutline = new Pen(PlotBrush, 1.5);
+        int count = _points.Count == 0 ? 2 : _points.Count;
+        for (int i = 0; i < count; i++)
         {
-            Point wp = ToWidget(_points[i].X, _points[i].Y);
+            Point p = HandlePoint(i);
+            Point center = ToWidget(p.X, p.Y);
             bool active = i == _dragIdx || i == _hoverIdx;
-            bool end = IsEndpoint(i) && _points.Count >= 2;
-
-            if (end)
-            {
-                double s = active ? 5.5 : 4.5;
-                var box = new Rect(wp.X - s, wp.Y - s, s * 2, s * 2);
-                if (active)
-                {
-                    ctx.DrawEllipse(new SolidColorBrush(CurveColor, 0.24), null, wp, 9, 9);
-                    ctx.DrawRectangle(chanBrush, innerPen, box, 1.5, 1.5);
-                }
-                else ctx.DrawRectangle(ringFill, new Pen(chanBrush, 2), box, 1.5, 1.5);
-                continue;
-            }
-
-            if (active)
-            {
-                ctx.DrawEllipse(new SolidColorBrush(CurveColor, 0.24), null, wp, 9, 9);
-                ctx.DrawEllipse(chanBrush, innerPen, wp, 5.5, 5.5);
-            }
+            double radius = active ? 4.75 : 3.5;
+            IBrush fill = active ? CurveBrush : PlotBrush;
+            IPen outline = active ? activeOutline : ring;
+            if (i == 0 || i == count - 1)
+                ctx.DrawRectangle(fill, outline, new Rect(center.X - radius, center.Y - radius, radius * 2, radius * 2), 1.5, 1.5);
             else
-            {
-                ctx.DrawEllipse(ringFill, new Pen(chanBrush, 2), wp, 4.5, 4.5);
-            }
+                ctx.DrawEllipse(fill, outline, center, radius, radius);
         }
-
-        ctx.DrawRectangle(null, PBorder, r, 4, 4);
     }
 
     private StreamGeometry BuildCurveGeometry()
@@ -395,7 +395,7 @@ public sealed class CurveCanvas : Control
             var pchip = new Pchip(xs.ToArray(), ys.ToArray());
             for (int i = 0; i < CurveSamples; i++)
             {
-                double t = i / (CurveSamples - 1);
+                double t = (double)i / (CurveSamples - 1);
                 double v = t <= x0 ? y0
                          : t >= x1 ? y1
                          : Math.Clamp(pchip.Eval(t), 0.0, 1.0);

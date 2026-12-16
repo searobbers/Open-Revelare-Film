@@ -8,6 +8,7 @@ internal sealed class PureNegTrainingFeedbackDialog : Window
 {
     public PureNegTrainingFeedbackDialog(string? savedPath = null)
     {
+        Classes.Add("hasHeading");
         Title = Loc.T(savedPath is null ? "帮助改进 PURE Neg" : "PURE Neg 训练数据包已保存");
         Width = 620; Height = 510; MinWidth = 380; MinHeight = 320;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;

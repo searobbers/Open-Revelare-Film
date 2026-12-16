@@ -113,7 +113,8 @@ public static class TiffInputDetector
     {
         // This application's own pre-ICC exports. Its scene-linear ones are float and are already
         // resolved by SampleFormat before reaching here.
-        ("OpenRevelare", TiffInputAssumption.Srgb, "OpenRevelare 旧版非线性导出使用 sRGB 编码"),
+        (ProductIdentity.Name, TiffInputAssumption.Srgb, "非线性导出使用 sRGB 编码"),
+        ("OpenRevelare", TiffInputAssumption.Srgb, "旧版非线性导出使用 sRGB 编码"),
         ("VueScan", TiffInputAssumption.Srgb, "VueScan 未嵌入 profile 时输出 sRGB"),
         ("SilverFast", TiffInputAssumption.Srgb, "SilverFast 未嵌入 profile 时输出 sRGB"),
         ("EPSON Scan", TiffInputAssumption.Srgb, "Epson Scan 未嵌入 profile 时输出 sRGB"),

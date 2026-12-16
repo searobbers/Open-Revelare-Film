@@ -1,9 +1,10 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Interactivity;
+using Avalonia.Controls.Shapes;
+using Avalonia.Media;
 using OpenRevelare.Gui.Models;
-using OpenRevelare.Gui.Services;
+
 using OpenRevelare.Presentation;
 
 namespace OpenRevelare.Gui.Views;
@@ -13,18 +14,50 @@ public partial class MainWindow
     private (string Handle, Point Start, Rect Bounds, RollFrame Frame)? _calibrationResize;
     private (double X, double Y, double W, double H)? _calibrationResizeDraft;
 
-    private (double X, double Y, double W, double H)? CalibrationOutlineRegion =>
-        Vm?.VisibleCalibrationRegion is { } region ? _calibrationResizeDraft ?? region : null;
+    private const double CalibrationBarLength = 24, CalibrationBarThickness = 4;
+    private static readonly string[] CalibrationHandleDirections = ["tl", "t", "tr", "r", "br", "b", "bl", "l"];
 
-    private string? CalibrationHitHandle(Point pointer) =>
-        Vm is { IsBusy: false, HasLongTask: false, IsLibraryMode: false, VisibleCalibrationRegion: { } region }
-            ? HitFrameHandle(pointer, region, allowMove: false) : null;
+    private (double X, double Y, double W, double H)? CalibrationOutlineRegion =>
+        !_splitOpening && _mode is not (SampleMode.ManualSplit or SampleMode.Crop) &&
+        Vm is { HasImage: true, ShowCalibrationRegion: true } vm
+            ? _calibrationResizeDraft ?? vm.VisibleCalibrationRegion ?? (0d, 0d, 1d, 1d)
+            : null;
+
+    private PreviewRect? CalibrationOutlineBounds()
+    {
+        if (CalibrationOutlineRegion is not { } region || LetterboxRect() is not { } image) return null;
+        return new PreviewRect(image.X + region.X * image.Width, image.Y + region.Y * image.Height,
+            region.W * image.Width, region.H * image.Height);
+    }
+
+    private string? CalibrationHitHandle(Point pointer)
+    {
+        if (Vm is not { IsBusy: false, HasLongTask: false, IsLibraryMode: false }
+            || CalibrationOutlineBounds() is not { } outline) return null;
+
+        double tolerance = HandleGrabTol / _zoom;
+        double nearest = double.PositiveInfinity;
+        string? handle = null;
+        foreach (var bar in CalibrationHandleBars(outline, 1 / _zoom))
+        {
+            if (!bar.Bounds.Inflate(tolerance).Contains(pointer)) continue;
+            var center = bar.Anchor;
+            var offset = pointer - new Point(center.X, center.Y);
+            double distance = offset.X * offset.X + offset.Y * offset.Y;
+            if (distance < nearest)
+            {
+                nearest = distance;
+                handle = bar.Direction;
+            }
+        }
+        return handle;
+    }
 
     private bool BeginCalibrationResize(PointerPressedEventArgs e)
     {
         Point pointer = e.GetPosition(Overlay);
         if (CalibrationHitHandle(pointer) is not { } handle || NormFromOverlay(pointer) is not { } start
-            || Vm is not { VisibleCalibrationRegion: { } region, CurrentFrame: { } frame }) return false;
+            || CalibrationOutlineRegion is not { } region || Vm?.CurrentFrame is not { } frame) return false;
         _calibrationResize = (handle, start, new Rect(region.X, region.Y, region.W, region.H), frame);
         Overlay.Focusable = true;
         Overlay.Focus();
@@ -61,37 +94,27 @@ public partial class MainWindow
         RenderCalibrationRegion();
     }
 
-    private async void OnCalibrationRegionClick(object? sender, RoutedEventArgs e)
-    {
-        if (_mode == SampleMode.Crop && Vm is { } vm)
-        {
-            var frame = vm.CurrentFrame;
-            ExitMode();
-            await vm.ScheduledRenderTask;
-            if (_mode != SampleMode.None || !ReferenceEquals(frame, vm.CurrentFrame) || vm.IsLibraryMode) return;
-            sender = null;
-        }
-        ToggleSampling(sender, SampleMode.CalibrationRegion, Loc.T("拖动框选校色区域"), useNegative: false);
-    }
-
-    private void OnClearCalibrationRegionClick(object? sender, RoutedEventArgs e)
-    {
-        if (_mode == SampleMode.CalibrationRegion) ExitMode();
-        Vm?.SetCalibrationRegion(null);
-    }
-
     private void RenderCalibrationRegion()
     {
-        if (CalibrationOutlineRegion is { } region && LetterboxRect() is { } box)
+        CalibrationRegionLayer.Children.Clear();
+        if (CalibrationOutlineBounds() is { } box && LetterboxRect() is { } image)
         {
-            CalibrationRegionFrame.Width = region.W * box.Width;
-            CalibrationRegionFrame.Height = region.H * box.Height;
-            Canvas.SetLeft(CalibrationRegionFrame, box.X + region.X * box.Width);
-            Canvas.SetTop(CalibrationRegionFrame, box.Y + region.Y * box.Height);
-            CalibrationRegionFrame.StrokeThickness = PreviewOverlayStyle.FrameStrokeThickness / _zoom;
-            CalibrationRegionFrame.IsVisible = true;
+            var shade = new GeometryGroup { FillRule = FillRule.EvenOdd };
+            shade.Children.Add(new RectangleGeometry(image));
+            shade.Children.Add(new RectangleGeometry(new Rect(box.X, box.Y, box.Width, box.Height)));
+            CalibrationRegionLayer.Children.Add(new Avalonia.Controls.Shapes.Path
+            {
+                Data = shade, Fill = PreviewOverlayStyle.CalibrationDimBrush, Stretch = Stretch.None,
+            });
+            foreach (var bar in CalibrationHandleBars(box, 1 / _zoom))
+            {
+                var bounds = bar.Bounds;
+                var rectangle = new Rectangle { Width = bounds.Width, Height = bounds.Height, Fill = Brushes.White };
+                Canvas.SetLeft(rectangle, bounds.X);
+                Canvas.SetTop(rectangle, bounds.Y);
+                CalibrationRegionLayer.Children.Add(rectangle);
+            }
         }
-        else CalibrationRegionFrame.IsVisible = false;
         QueueWindowsPresentation();
     }
 
@@ -100,33 +123,45 @@ public partial class MainWindow
     {
         if (CalibrationOutlineRegion is not { } region) return;
         var box = geometry.NormalizedToPhysical(new PreviewRect(region.X, region.Y, region.W, region.H));
-        AddDashedCalibrationOutline(primitives, box, geometry.ViewportPhysicalSize, renderScaling);
+        // Native presentation blends in linear light. Match the encoded preview's dim strength.
+        float opacity = 1f - MathF.Pow(1f - PreviewOverlayStyle.CalibrationDim.A / 255f, 2.2f);
+        var dim = new PremultipliedLinearRgba(0, 0, 0, opacity);
+        var image = geometry.DisplayedImagePhysical;
+        // Keep the joins between shade bands on physical pixel boundaries.
+        double top = Math.Clamp(Math.Round(box.Y), image.Y, image.Bottom);
+        double bottom = Math.Clamp(Math.Round(box.Bottom), top, image.Bottom);
+        AddSolid(primitives, image.X, image.Y, image.Width, top - image.Y, dim);
+        AddSolid(primitives, image.X, bottom, image.Width, image.Bottom - bottom, dim);
+        AddSolid(primitives, image.X, top, box.X - image.X, bottom - top, dim);
+        AddSolid(primitives, box.Right, top, image.Right - box.Right, bottom - top, dim);
+        var white = SrgbPremultiplied(Colors.White);
+        foreach (var bar in CalibrationHandleBars(box, renderScaling))
+            AddSolid(primitives, bar.Bounds.X, bar.Bounds.Y, bar.Bounds.Width, bar.Bounds.Height, white);
     }
 
-    private static void AddDashedCalibrationOutline(List<PresentationRasterPrimitive> primitives,
-        PreviewRect box, OpenRevelare.Presentation.PixelSize viewport, double renderScaling)
+    private static IEnumerable<(Rect Bounds, PreviewPoint Anchor, string Direction)> CalibrationHandleBars(PreviewRect box, double scale)
     {
-        var color = SrgbPremultiplied(PreviewOverlayStyle.CalibrationRegion);
-        double stroke = PreviewOverlayStyle.FrameStrokeThickness * renderScaling;
-        double dash = PreviewOverlayStyle.CalibrationRegionDash[0] * stroke;
-        double period = dash + PreviewOverlayStyle.CalibrationRegionDash[1] * stroke;
-        AddEdge(box.X, box.Right, box.Y, horizontal: true);
-        AddEdge(box.X, box.Right, box.Bottom, horizontal: true);
-        AddEdge(box.Y, box.Bottom, box.X, horizontal: false);
-        AddEdge(box.Y, box.Bottom, box.Right, horizontal: false);
-
-        void AddEdge(double start, double end, double axis, bool horizontal)
+        double lengthX = Math.Min(CalibrationBarLength * scale, box.Width / 5);
+        double lengthY = Math.Min(CalibrationBarLength * scale, box.Height / 5);
+        double thickness = Math.Min(CalibrationBarThickness * scale, Math.Min(lengthX, lengthY) / 3);
+        int index = 0;
+        foreach (var anchor in FrameHandleCenters(box))
         {
-            if (axis < 0 || axis > (horizontal ? viewport.Height : viewport.Width)) return;
-            if (start < 0) start += Math.Floor(-start / period) * period;
-            end = Math.Min(end, horizontal ? viewport.Width : viewport.Height);
-            for (double next = start; next < end; next += period)
+            string direction = CalibrationHandleDirections[index++];
+            bool left = direction.Contains('l'), right = direction.Contains('r');
+            bool top = direction.Contains('t'), bottom = direction.Contains('b');
+            if (top || bottom)
             {
-                double from = Math.Max(0, next), to = Math.Min(end, next + dash);
-                if (to <= from) continue;
-                primitives.Add(new PresentationLine(
-                    horizontal ? new PreviewPoint(from, axis) : new PreviewPoint(axis, from),
-                    horizontal ? new PreviewPoint(to, axis) : new PreviewPoint(axis, to), stroke, color));
+                double x = left ? anchor.X : right ? anchor.X - lengthX : anchor.X - lengthX / 2;
+                double y = top ? anchor.Y : anchor.Y - thickness;
+                yield return (new Rect(x, y, lengthX, thickness), anchor, direction);
+            }
+            if (left || right)
+            {
+                double x = left ? anchor.X : anchor.X - thickness;
+                double y = top ? anchor.Y + thickness : bottom ? anchor.Y - lengthY : anchor.Y - lengthY / 2;
+                double height = top || bottom ? lengthY - thickness : lengthY;
+                yield return (new Rect(x, y, thickness, height), anchor, direction);
             }
         }
     }

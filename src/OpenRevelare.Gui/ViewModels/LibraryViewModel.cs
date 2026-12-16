@@ -4,6 +4,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using OpenRevelare.Core;
 using OpenRevelare.Gui.Models;
 using OpenRevelare.Gui.Services;
+using OpenRevelare.Gui.Interop;
+using OpenRevelare.ColorManagement;
 
 namespace OpenRevelare.Gui.ViewModels;
 
@@ -20,13 +22,14 @@ public sealed partial class RollCard : ObservableObject
 
     public RollCard(Catalog.Roll? roll) => Roll = roll;
 
-    [ObservableProperty] private Bitmap? _cover;
+    [ObservableProperty] private FilmStrip? _cover;
     internal int CoverLoadVersion { get; set; }
+    internal (string Path, DateTime Modified, long Length)? CoverFile { get; set; }
 
     /// <summary>The preview is still loading or has no usable cache.</summary>
     public bool HasNoCover => Cover is null;
 
-    partial void OnCoverChanged(Bitmap? value) => OnPropertyChanged(nameof(HasNoCover));
+    partial void OnCoverChanged(FilmStrip? value) => OnPropertyChanged(nameof(HasNoCover));
 
     public string Title => Roll?.Title ?? "";
     public string Subtitle => Roll?.Subtitle ?? "";
@@ -154,6 +157,7 @@ public sealed partial class LibraryViewModel : ObservableObject
     private void RetranslateText()
     {
         OnPropertyChanged(nameof(RollCountText));
+        OnPropertyChanged(nameof(RollCountWidthText));
         OnPropertyChanged(nameof(SortDirectionTip));
         foreach (FilterFacet f in Facets) f.RefreshText();
         foreach (SortOption o in SortOptions) o.RefreshText();
@@ -179,8 +183,10 @@ public sealed partial class LibraryViewModel : ObservableObject
     public ObservableCollection<SortOption> SortOptions { get; } =
         new(RollOrder.Keys.Select(k => new SortOption(k.Key, k.Label)));
 
-    /// <summary>Bound to the picker. Setting it re-sorts and remembers the choice.</summary>
-    [ObservableProperty] private SortOption? _selectedSort;
+    /// <summary>Setting the sort key re-sorts the roll wall and remembers the choice.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SortDirectionTip))]
+    private SortOption? _selectedSort;
 
     partial void OnSelectedSortChanged(SortOption? value)
     {
@@ -258,6 +264,8 @@ public sealed partial class LibraryViewModel : ObservableObject
         : HasActiveFilter ? Loc.F($"{Rolls.Count} / {_all.Count} 卷")
         : Loc.F($"{_all.Count} 卷");
 
+    public string RollCountWidthText => Loc.F($"{_all.Count} / {_all.Count} 卷");
+
     /// <summary>
     /// Reload from the catalog and decode the covers. The ORDER is applied further down, in
     /// <see cref="ApplyFilter"/>, so that changing it never comes back through here.
@@ -283,19 +291,29 @@ public sealed partial class LibraryViewModel : ObservableObject
             rolls = Catalog.Rolls.ToList();
         }
 
-        foreach (RollCard c in _all) { c.Cover?.Dispose(); c.Cover = null; }
+        var existing = _all.ToDictionary(card => card.Roll!);
         _all.Clear();
-
-        foreach (Catalog.Roll r in rolls) _all.Add(new RollCard(r));
+        foreach (Catalog.Roll roll in rolls)
+        {
+            if (existing.Remove(roll, out var card)) card.RefreshText();
+            else card = new RollCard(roll);
+            _all.Add(card);
+        }
         IsEmpty = rolls.Count == 0;
+        OnPropertyChanged(nameof(RollCountWidthText));
 
         RebuildFacets(rolls);
         ApplyFilter();
+        foreach (RollCard card in existing.Values)
+        {
+            var old = card.Cover;
+            card.Cover = null;
+            old?.Dispose();
+        }
 
-        // Covers land one at a time so the wall draws immediately and fills in, rather than
-        // waiting on every JPEG before showing anything. Driven off _all, not the filtered view:
-        // a card the filter is hiding right now still needs its cover for when it comes back.
-        foreach (RollCard card in _all.ToList()) await RefreshCoverAsync(card);
+        // Put the open roll on screen before loading the rest of the wall.
+        foreach (RollCard card in _all.OrderByDescending(c => LiveNotesFor?.Invoke(c.Roll!.Id) is not null).ToList())
+            await RefreshCoverAsync(card, reuseLoaded: true);
     }
 
     /// <summary>
@@ -309,8 +327,8 @@ public sealed partial class LibraryViewModel : ObservableObject
             .SelectMany(f => f.Options.Where(o => o.IsChecked).Select(o => (f.Key, o.Value)))
             .ToHashSet();
 
+        var facets = new List<FilterFacet>();
         _rebuilding = true;
-        Facets.Clear();
         // Every field of 卷信息 that GROUPS. 卷号 is deliberately absent — it is unique per roll,
         // so a facet built on it is a list of one-item buckets; the search box covers it instead.
         // A facet whose values are all blank adds nothing and is dropped below, so a user who
@@ -340,9 +358,17 @@ public sealed partial class LibraryViewModel : ObservableObject
                 {
                     IsChecked = ticked.Contains((key, g.Key)),
                 });
-            if (facet.Options.Count > 0) Facets.Add(facet);
+            if (facet.Options.Count > 0) facets.Add(facet);
+        }
+        if (!FacetValues(Facets).SequenceEqual(FacetValues(facets)))
+        {
+            Facets.Clear();
+            foreach (FilterFacet facet in facets) Facets.Add(facet);
         }
         _rebuilding = false;
+
+        static IEnumerable<(string Key, string Value, int Count)> FacetValues(IEnumerable<FilterFacet> source) =>
+            source.SelectMany(f => f.Options.Select(o => (f.Key, o.Value, o.Count)));
     }
 
     private static string FilmStockLabel(Catalog.Roll roll) =>
@@ -365,13 +391,17 @@ public sealed partial class LibraryViewModel : ObservableObject
         if (_rebuilding) return;
 
         RollCard? previous = Selected;
-        Rolls.Clear();
         RollSortKey key = SelectedSort?.Key ?? RollSortKey.ImportedAt;
-        IEnumerable<RollCard> shown = _all
+        var shown = _all
             .Where(Matches)
             .OrderBy(c => c.Roll!, Comparer<Catalog.Roll>.Create(
-                (a, b) => RollOrder.Compare(a, b, key, SortDescending)));
-        foreach (RollCard card in shown) Rolls.Add(card);
+                (a, b) => RollOrder.Compare(a, b, key, SortDescending)))
+            .ToArray();
+        if (!Rolls.SequenceEqual(shown))
+        {
+            Rolls.Clear();
+            foreach (RollCard card in shown) Rolls.Add(card);
+        }
 
         HasActiveFilter = !string.IsNullOrWhiteSpace(SearchText)
                           || Facets.Any(f => f.Options.Any(o => o.IsChecked));
@@ -424,53 +454,138 @@ public sealed partial class LibraryViewModel : ObservableObject
     internal Task RefreshCoverAsync(string rollId) => _all.FirstOrDefault(c => c.Roll?.Id == rollId) is { } card
         ? RefreshCoverAsync(card) : Task.CompletedTask;
 
-    /// <summary>Read a strip from cache or build one using the matching full-roll index.</summary>
-    public async Task RefreshCoverAsync(RollCard card)
+    /// <summary>Read a strip from cache, updating older film-edge artwork when possible.</summary>
+    public Task RefreshCoverAsync(RollCard card) => RefreshCoverAsync(card, reuseLoaded: false);
+
+    private async Task RefreshCoverAsync(RollCard card, bool reuseLoaded)
     {
         if (card.Roll is not { } roll || !_all.Contains(card)) return;
+        string path = SheetStore.PreviewPathFor(roll.Id);
+        var stamp = PreviewStamp(path);
+        if (reuseLoaded && card.CoverFile is { } loaded && loaded == (stamp ?? PreviewStamp(SheetStore.PathFor(roll.Id)))
+            && card.Cover?.Frames.Length == roll.FrameCount) return;
+
         int version = ++card.CoverLoadVersion;
+        bool Current() => version == card.CoverLoadVersion && _all.Contains(card)
+            && path == SheetStore.PreviewPathFor(roll.Id);
+        Bitmap?[]? photos = null;
         try
         {
-            Bitmap? bmp = await LoadPreviewAsync(SheetStore.PreviewPathFor(roll.Id));
-            if (bmp is null)
+            var notes = await SnapshotNotesAsync(roll);
+            if (!Current()) return;
+            var live = LiveFramesFor?.Invoke(roll.Id);
+            int count = live?.Count ?? roll.FrameCount;
+            if (count == 0) return;
+            if (stamp is not null) photos = await Task.Run(() => SheetStore.ReadFrames(path, count));
+            if (!Current()) return;
+
+            // v9 and older previews sampled only four random frames. Recover the entire
+            // sequence from the saved contact sheet, never assign those four to slots 1–4.
+            string sheet = SheetStore.PathFor(roll.Id);
+            if (photos is null && live is null && File.Exists(sheet))
             {
-                string sheetPath = SheetStore.PathFor(roll.Id);
-                if (File.Exists(sheetPath) && roll.FrameCount > 0)
+                photos = await Task.Run(() =>
                 {
-                    int frameCount = roll.FrameCount;
-                    int[] indices = FilmIndexCover.PickPreviewFrames(Enumerable.Range(0, frameCount), roll.Id);
-                    var notes = await SnapshotNotesAsync(roll);
-                    ImageBuffer?[]? frames = null;
                     try
                     {
-                        frames = await Task.Run(() => FilmIndexCover.ReadCachedFrames(sheetPath, notes.Format, frameCount, indices));
+                        var frames = FilmIndexCover.ReadCachedFrames(sheet, notes.Format, count, Enumerable.Range(0, count).ToArray());
+                        return frames?.Select(f => f is null ? null : (Bitmap)BitmapConvert.ToBitmap(f)).ToArray();
                     }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SixLabors.ImageSharp.ImageFormatException)
-                    {
-                        // An older strip can still display when its source sheet is unavailable.
-                    }
-                    if (version != card.CoverLoadVersion || !_all.Contains(card)) return;
-                    if (frames is not null)
-                        bmp = FilmIndexCover.ComposePreview(frames, indices, notes, roll.Id, frameCount, SheetStore.PreviewWidth);
-                }
-                bmp ??= await LoadPreviewAsync(SheetStore.PreviousPreviewPathFor(roll.Id));
-                bmp ??= await LoadPreviewAsync(SheetStore.OlderPreviewPathFor(roll.Id));
+                    { return null; }
+                });
             }
-            if (bmp is null) return;
-            if (version != card.CoverLoadVersion || !_all.Contains(card)) { bmp.Dispose(); return; }
-            Bitmap? previous = card.Cover;
-            card.Cover = bmp;
+            if (!Current()) return;
+            bool provisional = photos is null;
+            photos ??= new Bitmap?[count];
+            var strip = FilmIndexCover.CreateStrip(photos, notes, roll.Id);
+            photos = null; // owned by the strip
+            strip.Provisional = provisional;
+            var previous = card.Cover;
+            card.CoverFile = provisional ? null : stamp ?? PreviewStamp(sheet);
+            card.Cover = strip;
             previous?.Dispose();
+            if (!provisional) return;
+
+            if (live is not null)
+            {
+                for (int i = 0; i < live.Count; i++)
+                    if (live[i].Thumbnail is { } thumbnail) strip.Update(i, thumbnail);
+            }
+            else if (!roll.Missing)
+                _ = RecoverMissingStripAsync(roll, strip, Current);
         }
-        catch { /* unreadable cover → card keeps its blank frame */ }
+        catch (Exception ex) { Console.Error.WriteLine("[library strip] " + ex); }
+        finally
+        {
+            if (photos is not null) foreach (var photo in photos) photo?.Dispose();
+        }
     }
 
-    private static Task<Bitmap?> LoadPreviewAsync(string path) => !File.Exists(path) ? Task.FromResult<Bitmap?>(null)
-        : Task.Run<Bitmap?>(() =>
+    internal Func<string, IReadOnlyList<RollFrame>?>? LiveFramesFor;
+    internal void ThumbnailReady(string id, RollFrame frame, Bitmap thumbnail)
+    {
+        if (_all.FirstOrDefault(c => c.Roll?.Id == id)?.Cover is not { Provisional: true } strip ||
+            LiveFramesFor?.Invoke(id) is not { } frames) return;
+        for (int i = 0; i < frames.Count; i++)
+            if (ReferenceEquals(frame, frames[i])) { strip.Update(i, thumbnail); break; }
+    }
+
+    // The app may have closed before the first warm-up finished. Rebuild from the
+    // saved project in the background without opening it in the editor.
+    private static readonly SemaphoreSlim RecoveryGate = new(1);
+    private async Task RecoverMissingStripAsync(Catalog.Roll roll, FilmStrip strip, Func<bool> current)
+    {
+        await RecoveryGate.WaitAsync();
+        try
         {
-            try { return new Bitmap(path); }
-            catch { return null; }
-        });
+            if (!current()) return;
+            var project = await Task.Run(() => Project.Load(roll.ProjectPath));
+            if (project.Frames.Count != strip.Frames.Length) return;
+            var pipeline = project.ColorPipelineVersion;
+            var assumption = TiffInputAssumptionPolicy.FromPersistedLinearFlag(project.Meta.TiffIsLinear, pipeline);
+            using var engine = new LittleCmsEngine();
+            var photos = new ImageBuffer?[strip.Frames.Length];
+            for (int i = 0; i < photos.Length; i++)
+            {
+                if (!current() || LiveFramesFor?.Invoke(roll.Id) is not null) return;
+                var frame = project.Frames[i];
+                if (!File.Exists(frame.SourcePath)) continue;
+                try
+                {
+                    var photo = await Task.Run(() =>
+                    {
+                        var (preview, _, _) = ImageIo.LoadWorkingPreview(frame.SourcePath, 640, pipeline, engine, assumption);
+                        var pixels = Pipeline.RenderSdrRendition(preview, frame.Params, pipeline, engine).Pixels;
+                        return Resample.Box(pixels, 320);
+                    });
+                    if (!current()) return;
+                    photos[i] = photo;
+                    using var thumbnail = BitmapConvert.ToBitmap(photo);
+                    strip.Update(i, thumbnail);
+                }
+                catch (Exception ex) { Console.Error.WriteLine("[recover frame] " + ex.Message); }
+            }
+            if (current() && photos.All(p => p is not null) && LiveFramesFor?.Invoke(roll.Id) is null)
+            {
+                var path = SheetStore.PreviewPathFor(roll.Id);
+                await Task.Run(() => { SheetStore.SaveFrames(path, photos); SheetStore.Trim(); });
+            }
+        }
+        catch (Exception ex) { Console.Error.WriteLine("[recover strip] " + ex.Message); }
+        finally { RecoveryGate.Release(); }
+    }
+
+    private static (string Path, DateTime Modified, long Length)? PreviewStamp(string path)
+    {
+        try
+        {
+            var file = new FileInfo(path);
+            return file.Exists ? (path, file.LastWriteTimeUtc, file.Length) : null;
+        }
+        catch (IOException) { return null; }
+        catch (UnauthorizedAccessException) { return null; }
+    }
 
     internal async Task ExportFilmIndexAsync(Catalog.Roll roll, string target)
     {
@@ -562,7 +677,7 @@ public sealed partial class LibraryViewModel : ObservableObject
             roll.DevProcess = edited.DevProcess; roll.Location = edited.Location;
             roll.Format = edited.Format;
             Catalog.Upsert(roll);
-            SheetStore.DeletePreview(roll.Id);
+            card.CoverFile = null; // Frame data is independent of the film gauge and artwork.
             card.RefreshText();
             // Editing 卷信息 changes what the sidebar can offer, so the facets are recounted here —
             // otherwise a film stock just typed does not exist as a filter until the library is
@@ -605,7 +720,7 @@ public sealed partial class LibraryViewModel : ObservableObject
         SheetStore.Delete(roll.Id);
         Catalog.Remove(roll.Id);
         _all.Remove(card);
-        Bitmap? cover = card.Cover;
+        var cover = card.Cover;
         card.Cover = null;
         cover?.Dispose();
         IsEmpty = _all.Count == 0;

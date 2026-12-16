@@ -56,17 +56,21 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        CreateRollButton.SizeChanged += (_, _) => UpdateInspectorTabGeometry();
+        CreateRollButton.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == CornerRadiusProperty) UpdateInspectorTabGeometry();
+        };
+        InspectorTabs.SizeChanged += (_, _) => UpdateInspectorTabGeometry();
+        CropToolbarControl.SizeChanged += (_, _) => UpdateCropToolbarContents();
+        SplitToolbarControl.SizeChanged += (_, _) => UpdateSplitToolbarContents();
+        Closed += (_, _) => _eyedropperCursor?.Dispose();
         if (OperatingSystem.IsMacOS())
             SetUpMacWindowChrome();
         SyncQuickPreferenceControls();
         SetUpDropImport();
         SizeChanged += (_, _) => { UpdateWorkspaceLayout(); UpdateRollProgressPlacement(); };
-        PreviewWorkspace.SizeChanged += (_, _) =>
-        {
-            PreviewWorkspace.Classes.Set("compactTools", PreviewWorkspace.Bounds.Width < 580);
-            Banner.MaxWidth = Math.Max(160, PreviewWorkspace.Bounds.Width - 40);
-            BannerText.MaxWidth = Math.Max(80, Banner.MaxWidth - 26);
-        };
+        PreviewWorkspace.SizeChanged += (_, _) => UpdatePreviewToolbarLayout();
         UpdateWorkspaceLayout();
         PreviewViewport.SizeChanged += (_, _) => UpdateRollProgressPlacement();
         RollProgressOverlay.SizeChanged += (_, _) => UpdateRollProgressPlacement();
@@ -76,24 +80,14 @@ public partial class MainWindow : Window
         Library.OpenRequested += OnLibraryOpenRequested;
         Library.NewRollRequested += ImportNewRollAsync;
         Curves.CurvesChanged += (_, _) => PushCurves();
-        Curves.PreserveHueChanged += (_, _) => PushCurves();
-        // "More below" hints for the right-hand panel: the fixed block under the tabs takes
-        // height away from them, so both the open tab and the block itself can have controls
-        // hidden past the fold without any obvious sign.
-        // One scroller for the whole panel now, so one thing to watch.
-        WireMoreBelowHint(PanelScroll, TabsMoreHint);
         PanelTabs.SelectionChanged += (_, e) =>
         {
             if (e.Source != PanelTabs) return;
             bool calibration = PanelTabs.SelectedIndex == 0;
             bool finishing = PanelTabs.SelectedIndex == 1;
-            CalibrationSyncFooter.IsVisible = calibration;
-            SceneSyncFooter.IsVisible = finishing;
-            InspectorSyncFooter.IsVisible = calibration || finishing;
             if (calibration || finishing)
                 _clipboardUsesCalibration = calibration;
             PanelScroll.Offset = default;
-            Dispatcher.UIThread.Post(() => TabsMoreHint.IsVisible = HasMoreBelow(PanelScroll));
         };
         // Drag mode for every parameter control in the window. SliderRow's events bubble, so one
         // subscription here covers all of them — including rows added later.
@@ -172,10 +166,21 @@ public partial class MainWindow : Window
                     if (args.PropertyName is nameof(MainViewModel.CurrentFrame) or nameof(MainViewModel.IsLibraryMode))
                     {
                         if (_calibrationResize is not null) EndOverlayGesture();
-                        if (_mode is SampleMode.ManualSplit or SampleMode.CalibrationRegion) ExitMode();
+                        if (_splitOpening || _mode is SampleMode.Crop or SampleMode.ManualSplit || IsEyedropperMode(_mode)) ExitMode();
+                        else if (_mode == SampleMode.None) SetToolHint(null);
                         CloseDustToolbar();
                     }
-                    if (args.PropertyName is nameof(MainViewModel.VisibleCalibrationRegion) or nameof(MainViewModel.CurrentFrame))
+                    if (args.PropertyName is nameof(MainViewModel.CurrentCrop) or nameof(MainViewModel.HasImage))
+                        UpdateCropToolbar();
+                    if (args.PropertyName is nameof(MainViewModel.CurrentFrame) or nameof(MainViewModel.HasImage))
+                        UpdateSplitToolbar();
+                    if (args.PropertyName == nameof(MainViewModel.ShowCalibrationRegion) && !vm.ShowCalibrationRegion)
+                    {
+                        if (_calibrationResize is not null) EndOverlayGesture();
+                        if (_mode == SampleMode.None) SetToolHint(null);
+                    }
+                    if (args.PropertyName is nameof(MainViewModel.VisibleCalibrationRegion) or nameof(MainViewModel.CurrentFrame)
+                        or nameof(MainViewModel.HasImage))
                         RenderCalibrationRegion();
                     if (DustToolbar.IsVisible && args.PropertyName is (nameof(MainViewModel.CanUndo) or nameof(MainViewModel.CanRedo)))
                         UpdateDustToolbar();
@@ -189,12 +194,14 @@ public partial class MainWindow : Window
                 };
                 vm.FrameParamsLoaded += p =>
                 {
-                    Curves.SetAll(p.CurvePointsM, p.CurvePointsR, p.CurvePointsG, p.CurvePointsB, p.CurvePreserveHue);
+                    Curves.SetAll(p.CurvePointsM, p.CurvePointsR, p.CurvePointsG, p.CurvePointsB);
+                    PreserveCurveHueButton.IsChecked = p.CurvePreserveHue;
                     // The crop frame belongs to the picture it was placed on. Carrying it to the
                     // next frame leaves a box sitting over a composition nobody chose it for, and
                     // the arriving frame's own crop stays suppressed while it does.
-                    if (_mode is SampleMode.Crop or SampleMode.ManualSplit or SampleMode.CalibrationRegion) ExitMode();
+                    if (_mode is SampleMode.Crop or SampleMode.ManualSplit) ExitMode();
                     SyncCropPreset(vm);
+                    UpdateSplitToolbar();
                     ResetZoom();   // a new frame → back to fit
                 };
                 vm.RollImported += OnRollImported;
@@ -220,7 +227,12 @@ public partial class MainWindow : Window
 
         // A resize changes the letterbox and the fit scale, so the pan clamp and the zoom
         // percentage both go stale unless the transform is recomputed.
-        ViewPort.SizeChanged += (_, _) => ApplyTransform();
+        ViewPort.SizeChanged += (_, e) =>
+        {
+            if (_manualSplit is not null && _zoom == FitZoom(e.PreviousSize))
+                _zoom = FitZoom(e.NewSize);
+            ApplyTransform();
+        };
         WindowsPreview.NativePointerMoved += OnNativePreviewPointerMoved;
         Activated += (_, _) =>
         {
@@ -320,7 +332,12 @@ public partial class MainWindow : Window
 
     private void PushCurves() =>
         Vm?.SetCurves(Curves.GetChannel(0), Curves.GetChannel(1),
-                      Curves.GetChannel(2), Curves.GetChannel(3), Curves.PreserveHue);
+                      Curves.GetChannel(2), Curves.GetChannel(3));
+
+    private void OnPreserveCurveHueClick(object? sender, RoutedEventArgs e) =>
+        Vm?.SetCurvePreserveHue(PreserveCurveHueButton.IsChecked == true);
+
+    private void OnResetCurveClick(object? sender, RoutedEventArgs e) => Curves.ResetCurrentChannel();
 
     // ── ROI sampling / crop (checkable toggle → drag a rubber-band on the preview) ─
     // Mirrors Python's role="sampling" checkable buttons: clicking a tool arms a
@@ -328,8 +345,8 @@ public partial class MainWindow : Window
     // Esc. The tools are mutually exclusive — arming one disarms the others.
     private enum SampleMode
     {
-        None, FilmBase, DMax, NeutralGrey, DisplayNeutral, Black, White, Crop, DustAdd, DustErase,
-        StraightenH, StraightenV, ManualSplit, CalibrationRegion,
+        None, FilmBase, DMax, NeutralGrey, DisplayNeutral, Crop, DustAdd, DustErase,
+        StraightenH, StraightenV, ManualSplit,
     }
 
     /// <summary>The straighten tools drag a LINE, not a rect — they read an angle, not a region.</summary>
@@ -350,7 +367,6 @@ public partial class MainWindow : Window
     // a tall crop frame (a vertical strip, a 3:4) reaches right up under it, so the text can end
     // up covering the very handles it is describing. Dismissing is therefore about reclaiming
     // that space, and it holds for the rest of the session rather than resetting on every re-arm.
-    private bool _bannerHintDismissed;
 
     // Crop aspect presets (index-aligned with CropPresetCombo); null = free / no lock.
     private static readonly double?[] CropAspects = OpenRevelare.Gui.Models.CropAspectPresets.Aspects;
@@ -360,9 +376,9 @@ public partial class MainWindow : Window
     private void SyncCropPreset(MainViewModel vm)
     {
         var size = vm.CropFrameSize;
-        var crop = vm.CurrentCrop;
-        var match = OpenRevelare.Gui.Models.CropAspectPresets.Match(
-            (size?.W ?? 0) * (crop?.W ?? 1), (size?.H ?? 0) * (crop?.H ?? 1));
+        var match = vm.CurrentCrop is { } crop
+            ? OpenRevelare.Gui.Models.CropAspectPresets.Match((size?.W ?? 0) * crop.W, (size?.H ?? 0) * crop.H)
+            : (Index: 0, Aspect: (double?)null);
         // Reflect saved geometry without arming the tool or changing the crop on load.
         _syncingCropPreset = true;
         try
@@ -418,7 +434,7 @@ public partial class MainWindow : Window
     private double MinZoom()
     {
         double fit = FitScale();
-        return fit > 1.0 ? 1.0 / fit : 1.0;
+        return Math.Min(1.0 / fit, FitZoom(ViewPort.Bounds.Size));
     }
 
     /// <summary>
@@ -482,15 +498,29 @@ public partial class MainWindow : Window
 
     private double FitScale()
     {
-        if (PreviewBitmap is not { } bmp) return 1;
-        double iw = bmp.PixelSize.Width, ih = bmp.PixelSize.Height;
-        double vw = ViewPort.Bounds.Width, vh = ViewPort.Bounds.Height;
-        return iw <= 0 || ih <= 0 || vw <= 0 || vh <= 0 ? 1 : Math.Min(vw / iw, vh / ih);
+        return FitScale(ViewPort.Bounds.Size);
     }
+
+    private double FitScale(Size viewport)
+    {
+        if (PreviewBitmap is not { } bmp || viewport.Width <= 0 || viewport.Height <= 0) return 1;
+        double iw = bmp.PixelSize.Width, ih = bmp.PixelSize.Height;
+        return iw <= 0 || ih <= 0 ? 1 : Math.Min(viewport.Width / iw, viewport.Height / ih);
+    }
+
+    private double FitZoom(Size viewport)
+    {
+        if (_manualSplit is null) return 1;
+        var inset = new Size(viewport.Width - 2 * SplitPreviewInset(viewport.Width),
+                             viewport.Height - 2 * SplitPreviewInset(viewport.Height));
+        return FitScale(inset) / FitScale(viewport);
+    }
+
+    private static double SplitPreviewInset(double extent) => Math.Min(SplitScissorsMargin, extent / 4);
 
     /// <summary>
     /// The displayed bitmap's rect inside ZoomGrid BEFORE the render transform — the Uniform
-    /// letterbox, i.e. the same centring <see cref="ToNormalisedRect"/> undoes.
+    /// letterbox, i.e. the same centring <see cref="NormFromOverlay"/> undoes.
     ///
     /// Measured in OVERLAY's box, not ViewPort's. The crop frame is drawn into Overlay with
     /// Canvas.SetLeft/SetTop and every pointer coordinate arrives as GetPosition(Overlay), so
@@ -526,15 +556,17 @@ public partial class MainWindow : Window
 
         double ClampAxis(double p, double off, double len, double view)
         {
+            double inset = _manualSplit is null ? 0 : SplitPreviewInset(view);
             double scaled = len * _zoom;
-            if (scaled <= view) return (view - scaled) / 2 - off * _zoom;      // fits → centre
-            return Math.Clamp(p, view - (off + len) * _zoom, -off * _zoom);    // overflows → no gaps
+            if (scaled <= view - 2 * inset) return (view - scaled) / 2 - off * _zoom;
+            double start = inset - off * _zoom;
+            return Math.Clamp(p, Math.Min(start, view - inset - (off + len) * _zoom), start);
         }
     }
 
     /// <summary>True when a drag would actually move something — at fit the image is fully
     /// visible, so panning is a no-op and the cursor should not promise otherwise.</summary>
-    private bool CanPan() => Vm?.HasImage == true && _zoom > 1.0;
+    private bool CanPan() => Vm?.HasImage == true && _zoom > FitZoom(ViewPort.Bounds.Size);
 
     /// <summary>Pan affordance. The gesture used to be right/middle-drag only with no cursor
     /// change at all, which is why it read as "dragging doesn't work".</summary>
@@ -567,7 +599,7 @@ public partial class MainWindow : Window
 
     private void ResetZoom()
     {
-        _zoom = 1.0;
+        _zoom = FitZoom(ViewPort.Bounds.Size);
         _pan = default;
         _patchDebounce?.Stop();
         Vm?.ClearSharpPatch();
@@ -658,18 +690,13 @@ public partial class MainWindow : Window
     /// <summary>Which handle the cursor is over. Tolerance is in SCREEN pixels, so grabbing is
     /// equally easy at any zoom — hence the division by the zoom factor.</summary>
     private string? CropHitHandle(Point p)
-        => _cropDraft is { } crop ? HitFrameHandle(p, crop, allowMove: true) : null;
-
-    private string? HitFrameHandle(Point p, (double X, double Y, double W, double H) c, bool allowMove)
     {
-        if (LetterboxRect() is not { } b) return null;
+        if (_cropDraft is not { } c || LetterboxRect() is not { } b) return null;
         double left = b.X + c.X * b.Width, right = b.X + (c.X + c.W) * b.Width;
         double top = b.Y + c.Y * b.Height, bottom = b.Y + (c.Y + c.H) * b.Height;
         double tol = HandleGrabTol / Math.Max(_zoom, 1e-6);
         bool nl = Math.Abs(p.X - left) <= tol, nr = Math.Abs(p.X - right) <= tol;
         bool nt = Math.Abs(p.Y - top) <= tol, nb = Math.Abs(p.Y - bottom) <= tol;
-        if (!allowMove && nl && nr) { nl = p.X <= (left + right) / 2; nr = !nl; }
-        if (!allowMove && nt && nb) { nt = p.Y <= (top + bottom) / 2; nb = !nt; }
         bool inX = p.X >= left - tol && p.X <= right + tol;
         bool inY = p.Y >= top - tol && p.Y <= bottom + tol;
         if (nt && nl) return "tl";
@@ -680,7 +707,7 @@ public partial class MainWindow : Window
         if (nb && inX) return "b";
         if (nl && inY) return "l";
         if (nr && inY) return "r";
-        if (allowMove && p.X > left && p.X < right && p.Y > top && p.Y < bottom) return "move";
+        if (p.X > left && p.X < right && p.Y > top && p.Y < bottom) return "move";
         return null;
     }
 
@@ -1137,8 +1164,8 @@ public partial class MainWindow : Window
 
     private ToggleButton[] AllToggles() => new[]
     {
-        FilmBaseBtn, DMaxBtn, GreyBtn, BlackBtn, WhiteBtn, CropBtn, DustAddBtn, DustEraseBtn,
-        StraightenHBtn, StraightenVBtn, ManualSplitBtn, CalibrationRegionBtn,
+        FilmBaseBtn, DMaxBtn, GreyBtn, NeutralBtn, CropBtn, DustAddBtn, DustEraseBtn,
+        StraightenHBtn, StraightenVBtn,
     };
 
     private void SetTogglesExcept(ToggleButton? keep)
@@ -1147,7 +1174,7 @@ public partial class MainWindow : Window
             if (!ReferenceEquals(b, keep)) b.IsChecked = false;
     }
 
-    private void EnterMode(SampleMode mode, string banner, bool useNegative)
+    private void EnterMode(SampleMode mode, string hint, bool useNegative)
     {
         EndOverlayGesture();
         if (mode != SampleMode.ManualSplit) CloseManualSplit();
@@ -1160,6 +1187,8 @@ public partial class MainWindow : Window
         bool leavingDust = IsDustMode && mode is not SampleMode.DustAdd and not SampleMode.DustErase;
         if (_negativeShown) { Vm?.ShowPositiveView(); _negativeShown = false; }
         _mode = mode;
+        RenderCalibrationRegion();
+        if (mode != SampleMode.ManualSplit) UpdateSplitToolbar();
         if (IsDustMode)
         {
             BeginAppliedDustReview();
@@ -1173,15 +1202,10 @@ public partial class MainWindow : Window
             DustBrushRing.IsVisible = false;
             QueueDustPresentation();
         }
-        Overlay.Cursor = CropCross;
-        BannerText.Text = banner;
-
+        bool useEyedropper = IsEyedropperMode(mode);
+        if (useEyedropper) ShowEyedropperCursor(mode);
+        else Overlay.Cursor = CropCross;
         bool crop = mode == SampleMode.Crop;
-        // A dismissal applies to the banner the user dismissed, not to every future one: arming a
-        // tool is a fresh request for its instructions, and in crop mode the hint is now the only
-        // place 回车/Esc are stated. ApplyBannerVisibility owns the buttons.
-        _bannerHintDismissed = IsDustMode;
-        ApplyBannerVisibility(crop);
         if (IsDustMode)
         {
             bool restore = mode == SampleMode.DustErase;
@@ -1191,22 +1215,26 @@ public partial class MainWindow : Window
         }
         if (useNegative)
         {
-            Vm?.ShowNegativeView();
-            _negativeShown = true;
+            if (ViewNegBtn.IsChecked != true)
+            {
+                Vm?.ShowNegativeView();
+                _negativeShown = true;
+            }
             // The negative is now framed exactly like the positive, crop included — which is what
             // makes the toggle stop jumping, and which also means a crop has taken the film base
-            // out of the picture, since removing the margins is what cropping IS. The banner just
-            // told the user to aim at the frame's edges, so say where they went rather than
-            // leaving them hunting for film base that is no longer on screen.
+            // out of the picture. Mention this in the sampling hint.
             if (Vm?.CurrentCrop is not null)
-                BannerText.Text += Loc.T("（当前画面已裁切，片基可能已被裁掉——如找不到请先取消裁切。）");
+                hint += Loc.T("（当前画面已裁切，片基可能已被裁掉——如找不到请先取消裁切。）");
         }
+        SetToolHint(hint);
         if (crop)
         {
             // Show the whole frame while the crop is being placed, and start from the crop
             // already applied (so re-entering adjusts it) or a fresh centred draft.
             if (Vm is not null) Vm.CropEditing = true;
             BeginManagedCropOverlay();
+            if (Vm is { } vm) SyncCropPreset(vm);
+            UpdateCropToolbar();
             _cropDraft = Vm?.CurrentCrop;
             if (_cropDraft is null) BeginCropDraft(); else RenderCropFrame();
             // Take focus off whatever armed the mode (the preset combo swallows Enter), so the
@@ -1220,15 +1248,12 @@ public partial class MainWindow : Window
             PollDustCursor();
             RequestDustAnimationFrame();
         }
-        if (IsDustMode)
+        if (IsDustMode || useEyedropper)
         {
             Overlay.Focusable = true;
             Overlay.Focus();
         }
     }
-
-    private void OnCropApplyClick(object? sender, RoutedEventArgs e) => CommitCrop();
-    private void OnCropCancelClick(object? sender, RoutedEventArgs e) => CancelCropDraft();
 
     private void OnDustAddClick(object? sender, RoutedEventArgs e) =>
         ToggleSampling(sender, SampleMode.DustAdd,
@@ -1241,32 +1266,6 @@ public partial class MainWindow : Window
             useNegative: false);
 
     private void OnClearAllDustClick(object? sender, RoutedEventArgs e) => Vm?.ClearAllDust();
-
-    /// <summary>
-    /// Show the banner for the mode being armed, honouring a dismissal.
-    ///
-    /// Dismissing closes the banner OUTRIGHT, crop mode included — 应用/取消 go with it. The hint
-    /// it replaces already states the keyboard equivalents (回车应用，Esc 取消), so nothing becomes
-    /// unreachable; what the user wanted was the picture, and a crop frame on a tall negative
-    /// reaches up under a bar that used to linger there with no way to get rid of it.
-    ///
-    /// The dismissal lasts only as long as the mode: <see cref="EnterMode"/> clears it, so arming
-    /// the tool again brings the hint back rather than dropping the user into a bare picture with
-    /// no statement of what the keys do.
-    /// </summary>
-    private void ApplyBannerVisibility(bool crop)
-    {
-        bool show = !_bannerHintDismissed;
-        BannerText.IsVisible = show;
-        Banner.IsVisible = show || crop;
-        BannerCloseBtn.IsVisible = show;
-        // Dismissing help must not dismiss the crop transaction's mouse actions (D07).
-        CropApplyBtn.IsVisible = crop;
-        CropCancelBtn.IsVisible = crop;
-        // Unchanged rule: the banner itself is hit-testable only for crop, so the strip never eats
-        // a sampling drag. The × is a sibling, not a child, so it stays clickable regardless.
-        Banner.IsHitTestVisible = crop;
-    }
 
     /// <summary>Dismiss the "整卷分析进行中" notice. The analysis itself keeps running — this only
     /// takes the card off the picture, and it comes back for the NEXT analysis.</summary>
@@ -1293,14 +1292,6 @@ public partial class MainWindow : Window
     private void OnDismissTiffInputNoticeClick(object? sender, RoutedEventArgs e)
         => Vm?.DismissTiffInputNotice();
 
-    private void OnBannerCloseClick(object? sender, RoutedEventArgs e)
-    {
-        _bannerHintDismissed = true;
-        ApplyBannerVisibility(_mode == SampleMode.Crop);
-        // Keep the active tool's keyboard focus after dismissing its explanation.
-        if (_mode == SampleMode.Crop) Overlay.Focus();
-    }
-
     /// <summary>Drop the in-progress crop frame and hand the preview back to the applied crop.
     /// The draft is deliberately NOT kept for a later re-entry: it is normalised against one
     /// frame's picture, and re-showing it on the next one is how the box ends up sitting over
@@ -1310,10 +1301,10 @@ public partial class MainWindow : Window
     {
         _cropDraft = null;
         _cropHandle = null;
+        CropPresetCombo.IsDropDownOpen = false;
+        UpdateCropToolbar();
         if (Vm is not null) Vm.CropEditing = false;
         EndManagedCropOverlay();
-        CropApplyBtn.IsVisible = false;
-        CropCancelBtn.IsVisible = false;
         RenderCropFrame();          // gated on _mode, which the caller has already moved on
     }
 
@@ -1322,16 +1313,28 @@ public partial class MainWindow : Window
         EndOverlayGesture();
         _mode = SampleMode.None;
         CloseManualSplit();
+        RenderCalibrationRegion();
+        UpdateSplitToolbar();
         DiscardCropDraft();
-        Banner.IsHitTestVisible = false;
         UpdatePanCursor();          // back to hand/arrow depending on zoom
         SelLine.IsVisible = false;
         DustBrushRing.IsVisible = false;
         QueueDustPresentation();
-        Banner.IsVisible = false;
-        BannerCloseBtn.IsVisible = false;   // sibling of the banner, so it needs hiding too
+        SetToolHint(null);
         SetTogglesExcept(null);   // programmatic uncheck does not re-fire Click
         if (_negativeShown) { Vm?.ShowPositiveView(); _negativeShown = false; }
+    }
+
+    private void SetToolHint(string? hint)
+    {
+        ToolHintText.Text = hint;
+        ToolHintText.IsVisible = !string.IsNullOrEmpty(hint);
+    }
+
+    private void OnCalibrationRegionHintClick(object? sender, RoutedEventArgs e)
+    {
+        if (_mode != SampleMode.None) return;
+        SetToolHint(CalibrationRegionBtn.IsChecked == true ? Loc.T("框选校色区域：拖动边缘或角点调整范围。") : null);
     }
 
     /// <summary>The panel toggle that represents a mode, so a mode armed from the MENU still lights
@@ -1341,14 +1344,12 @@ public partial class MainWindow : Window
         SampleMode.FilmBase => FilmBaseBtn,
         SampleMode.DMax => DMaxBtn,
         SampleMode.NeutralGrey => GreyBtn,
-        SampleMode.Black => BlackBtn,
-        SampleMode.White => WhiteBtn,
+        SampleMode.DisplayNeutral => NeutralBtn,
         SampleMode.Crop => CropBtn,
         SampleMode.DustAdd => DustAddBtn,
         SampleMode.DustErase => DustEraseBtn,
         SampleMode.StraightenH => StraightenHBtn,
         SampleMode.StraightenV => StraightenVBtn,
-        SampleMode.CalibrationRegion => CalibrationRegionBtn,
         _ => null,
     };
 
@@ -1361,7 +1362,7 @@ public partial class MainWindow : Window
     /// menu did nothing. Treat it as a request to arm (or, if that tool is already armed, to
     /// toggle off), and mirror the result onto the panel button so the two views agree.
     /// </summary>
-    private void ToggleSampling(object? sender, SampleMode mode, string banner, bool useNegative)
+    private void ToggleSampling(object? sender, SampleMode mode, string hint, bool useNegative)
     {
         ToggleButton? btn = sender as ToggleButton ?? ToggleFor(mode);
         if (Vm?.HasImage != true) { if (btn is not null) btn.IsChecked = false; return; }
@@ -1376,7 +1377,7 @@ public partial class MainWindow : Window
 
         SetTogglesExcept(btn);
         if (btn is not null) btn.IsChecked = true;   // programmatic set does not re-fire Click
-        EnterMode(mode, banner, useNegative);
+        EnterMode(mode, hint, useNegative);
     }
 
     /// <summary>
@@ -1396,9 +1397,6 @@ public partial class MainWindow : Window
             return;
         }
         StopWindowsPresentation();
-        // Loc.Changed 是静态事件，订阅方却是这个窗口：不摘掉就会把窗口钉在进程生命周期上。
-        // 实际只有一个主窗口，但配对的 -= 是这个项目里其余订阅一贯的写法。
-        TearDownNativeMenu();
         base.OnClosing(e);
     }
 
@@ -1497,6 +1495,7 @@ public partial class MainWindow : Window
     private void OnHoveredSliderArrow(object? sender, KeyEventArgs e)
     {
         if (e.KeyModifiers != KeyModifiers.None || e.Key is not (Key.Left or Key.Right) ||
+            e.Source is TextBox { Name: "ValueEditor" } ||
             Vm is not { HasImage: true, IsLibraryMode: false } ||
             ((IInputRoot)this).PointerOverElement is not Visual hovered) return;
 
@@ -1524,7 +1523,7 @@ public partial class MainWindow : Window
         else if (e.Key == Key.Escape && (_panning || _calibrationResize is not null))
         { EndOverlayGesture(); UpdatePanCursor(); e.Handled = true; }
         else if (e.Key == Key.Escape && HasDustReview) { CancelCurrentDustReview(); e.Handled = true; }
-        else if (e.Key == Key.Escape && _mode != SampleMode.None) { ExitMode(); e.Handled = true; }
+        else if (e.Key == Key.Escape && (_mode != SampleMode.None || _splitOpening)) { ExitMode(); e.Handled = true; }
         else if ((e.Key == Key.Enter || e.Key == Key.Return) && _mode == SampleMode.Crop)
         { CommitCrop(); e.Handled = true; }
         else if ((e.Key == Key.Enter || e.Key == Key.Return) && _mode == SampleMode.ManualSplit)
@@ -1586,18 +1585,6 @@ public partial class MainWindow : Window
     // what you mean by "copy this" — having one pair of keys for both beats two more chords to
     // remember. The context menus name both explicitly, for when the intent is not the open tab.
 
-    private static bool HasMoreBelow(ScrollViewer sv) =>
-        sv.IsEffectivelyVisible && sv.Offset.Y + sv.Viewport.Height < sv.Extent.Height - 0.5;
-
-    private static void WireMoreBelowHint(ScrollViewer sv, Control hint)
-    {
-        // ScrollChanged also fires on extent/viewport changes, so it covers expanders opening,
-        // the window resizing and the user scrolling; Loaded covers the first layout.
-        void Update() { if (sv.IsEffectivelyVisible) hint.IsVisible = HasMoreBelow(sv); }
-        sv.ScrollChanged += (_, _) => Update();
-        sv.Loaded += (_, _) => Update();
-    }
-
     private void OnCopyActiveClick(object? sender, RoutedEventArgs e)
     {
         if (_clipboardUsesCalibration) Vm?.CopyCalibration(); else Vm?.CopyScene();
@@ -1627,45 +1614,23 @@ public partial class MainWindow : Window
     }
 
     // ── Sampling button handlers ────────────────────────────────────────────────
-    private void OnSampleFilmBaseClick(object? sender, RoutedEventArgs e) =>
-        ToggleSampling(sender, SampleMode.FilmBase,
-            Vm?.IsPositiveFilm == true
-                ? Loc.T("框选光源透光区；Esc 取消。")
-                : Loc.T("片基采样：预览已切到负片。对准【最亮的橙色片基】（边缘/帧间未曝光处）拖框，松开即采样。按 Esc 取消。"),
-            useNegative: true);
-
-    private void OnSampleDMaxClick(object? sender, RoutedEventArgs e) =>
-        ToggleSampling(sender, SampleMode.DMax,
-            Vm?.IsPositiveFilm == true
-                ? Loc.T("框选未曝光黑片基；Esc 取消。")
-                : Loc.T("高光采样：预览已切到负片。对准负片【最暗处】（=场景高光）拖框，松开即采样。按 Esc 取消。"),
-            useNegative: true);
-
     private void OnSampleNeutralGreyClick(object? sender, RoutedEventArgs e) =>
         ToggleSampling(sender, SampleMode.NeutralGrey,
-            Vm?.IsPositiveFilm == true
-                ? Loc.T("中性灰采样：预览已切到原始正片。对准画面里的【灰卡 / 中性物】拖框，松开即采样。按 Esc 取消。")
-                : Loc.T("中性灰采样：预览已切到负片。对准画面里的【灰卡 / 中性物】拖框，松开即采样。按 Esc 取消。"),
-            useNegative: true);
+            Loc.T("灰卡采样：在负片上点击灰卡。按 Esc 取消。"), useNegative: true);
 
-    private void OnSampleDisplayNeutralClick(object? sender, RoutedEventArgs e) =>
+    private void OnSampleDisplayNeutralClick(object? sender, RoutedEventArgs e)
+    {
+        if (ViewNegBtn.IsChecked == true) ToggleNegative();
         ToggleSampling(sender, SampleMode.DisplayNeutral,
-            Loc.T("白平衡吸管：在正片上框选一块【本应中性】的地方（灰墙、白纸、路面），松开即解出色温 / 色调。按 Esc 取消。"),
-            useNegative: false);
+            Loc.T("白平衡吸管：点击画面中应为中性的地方。按 Esc 取消。"), useNegative: false);
+    }
 
-    private void OnSampleBlackClick(object? sender, RoutedEventArgs e) =>
-        ToggleSampling(sender, SampleMode.Black,
-            Loc.T("采样黑场：在正片【最暗有效区】拖框，松开即把该处设为黑场端点。按 Esc 取消。"),
-            useNegative: false);
-
-    private void OnSampleWhiteClick(object? sender, RoutedEventArgs e) =>
-        ToggleSampling(sender, SampleMode.White,
-            Loc.T("采样白场：在正片【最亮有效区】拖框，松开即把该处设为白场端点。按 Esc 取消。"),
-            useNegative: false);
-
-    private void OnCropClick(object? sender, RoutedEventArgs e) =>
+    private void OnCropClick(object? sender, RoutedEventArgs e)
+    {
+        if (Vm?.CanAutoCrop != true) return;
         ToggleSampling(sender, SampleMode.Crop, Loc.T("裁切：拖动框内移动位置，拖角/拖边改变大小（选了预设则锁定比例）。回车应用，Esc 取消。"),
             useNegative: false);
+    }
 
     private void OnStraightenHClick(object? sender, RoutedEventArgs e) =>
         ToggleSampling(sender, SampleMode.StraightenH,
@@ -1679,40 +1644,48 @@ public partial class MainWindow : Window
 
     private async void OnAutoInvertRollClick(object? sender, RoutedEventArgs e)
     {
-        if (Vm != null) await Vm.AutoInvertRollCommandAsync();
+        if (IsEyedropperMode(_mode)) ExitMode();
+        if (Vm is { } vm) await vm.AutoInvertRollCommandAsync();
     }
 
-    private void OnAutoInvertFrameClick(object? sender, RoutedEventArgs e) => Vm?.AutoInvertCurrentFrame();
+    private void OnAutoInvertFrameClick(object? sender, RoutedEventArgs e)
+    {
+        if (IsEyedropperMode(_mode)) ExitMode();
+        Vm?.AutoInvertCurrentFrame();
+    }
 
     private async void OnAutoInvertFramesInRollClick(object? sender, RoutedEventArgs e)
     {
+        if (IsEyedropperMode(_mode)) ExitMode();
         if (Vm is { } vm) await vm.AutoInvertFramesInRollAsync();
     }
 
-    private void OnAutoLevelsClick(object? sender, RoutedEventArgs e) => Vm?.AutoLevels();
+    private void OnAutoLevelsClick(object? sender, RoutedEventArgs e)
+    {
+        if (IsEyedropperMode(_mode)) ExitMode();
+        Vm?.AutoLevels();
+    }
 
-    private void OnAutoFilmBaseClick(object? sender, RoutedEventArgs e) => Vm?.AutoFilmBase();
-    private void OnAutoWbHighClick(object? sender, RoutedEventArgs e) => Vm?.AutoWbHigh();
-    private async void OnInstallDeepWbClick(object? sender, RoutedEventArgs e) { if (Vm != null) await Vm.InstallDeepWbAsync(); }
+    private async void OnAutoWbAiClick(object? sender, RoutedEventArgs e)
+    {
+        if (IsEyedropperMode(_mode)) ExitMode();
+        if (Vm is { } vm) await vm.AutoWbAiAsync();
+    }
 
-    private async void OnAutoWbAiClick(object? sender, RoutedEventArgs e) { if (Vm != null) await Vm.AutoWbAiAsync(); }
-    private void OnApplyCalToRollClick(object? sender, RoutedEventArgs e) => Vm?.ApplyCalibrationToRoll();
-    private void OnApplySceneToRollClick(object? sender, RoutedEventArgs e) => Vm?.ApplySceneToRoll();
-    private void OnApplyCalToTargetsClick(object? sender, RoutedEventArgs e) => Vm?.ApplyCalibrationToTargets();
-    private void OnApplySceneToTargetsClick(object? sender, RoutedEventArgs e) => Vm?.ApplySceneToTargets();
-    private void OnApplySprocketClick(object? sender, RoutedEventArgs e) => Vm?.ApplySprocketToFrames();
+    private void OnPreviewFilmTypeClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { Tag: string tag } && int.TryParse(tag, out int type) && Vm is { } vm)
+        {
+            if (IsEyedropperMode(_mode)) ExitMode();
+            vm.FilmTypeIndex = type;
+        }
+    }
     private void OnSelectAllFramesClick(object? sender, RoutedEventArgs e) => Vm?.SelectAllFrames();
     private void OnClearFrameSelectionClick(object? sender, RoutedEventArgs e) => Vm?.ClearFrameSelection();
     private void OnCopyCalClick(object? sender, RoutedEventArgs e) => Vm?.CopyCalibration();
     private void OnPasteCalClick(object? sender, RoutedEventArgs e) => Vm?.PasteCalibrationToSelected();
     private void OnCopySceneClick(object? sender, RoutedEventArgs e) => Vm?.CopyScene();
     private void OnPasteSceneClick(object? sender, RoutedEventArgs e) => Vm?.PasteSceneToSelected();
-
-    private async void OnSyncOptionsClick(object? sender, RoutedEventArgs e)
-    {
-        if (Vm is null) return;
-        await new SyncDialog(Vm.Sync).ShowDialog(this);
-    }
 
     /// <summary>Seed the optional mask threshold and start the requested import calibration.</summary>
     private async void OnRollImported()
@@ -1723,6 +1696,7 @@ public partial class MainWindow : Window
 
     private void OnViewNegToggle(object? sender, RoutedEventArgs e)
     {
+        if (IsEyedropperMode(_mode)) ExitMode();
         if (sender is ToggleButton { IsChecked: true })
         {
             CloseDustToolbar();
@@ -1755,7 +1729,7 @@ public partial class MainWindow : Window
 
     private void OnQuickLanguageClick(object? sender, RoutedEventArgs e)
     {
-        if (sender is not RadioButton { Tag: string language }) return;
+        if (sender is not MenuItem { Tag: string language }) return;
         Services.Settings.Current.Language = language;
         Services.Settings.Save();
         Services.Loc.Apply(language);
@@ -2001,30 +1975,6 @@ public partial class MainWindow : Window
     // Orientation buttons. The ViewModel turns the STORED crop with the frame; these also turn
     // the in-progress draft and the locked ratio, so an edit in flight survives a 90° turn
     // instead of snapping back to the pre-turn shape.
-    private void OnApplyGeometryClick(object? sender, RoutedEventArgs e) => Vm?.ApplyGeometryToFrames();
-    private void OnRestoreAutoCropRecoveryClick(object? sender, RoutedEventArgs e)
-    {
-        ExitMode(); Vm?.RestoreAutoCropRecovery();
-    }
-    private async void OnAutoCropCurrentClick(object? sender, RoutedEventArgs e) => await AutoCrop135Async(false);
-    private async void OnAutoCropRollClick(object? sender, RoutedEventArgs e) => await AutoCrop135Async(true);
-    private void OnCancelAutoCropClick(object? sender, RoutedEventArgs e) => Vm?.CancelAutoCrop();
-    private async Task AutoCrop135Async(bool wholeRoll)
-    {
-        if (Vm is null) return;
-        var mode = Vm.AutoCropIncludeSprockets ? FilmCropMode.WithSprockets : FilmCropMode.ImageArea;
-        ExitMode();
-        Vm.AllowAutoCropSuggestions = false;
-        await Vm.AutoCrop135Async(mode, wholeRoll);
-        SyncCropPreset(Vm);
-    }
-
-    private void OnApplyCropClick(object? sender, RoutedEventArgs e)
-    {
-        if (_mode == SampleMode.Crop) CommitCrop();
-        Vm?.ApplyCropToFrames();
-    }
-
     private void OnRotateCwClick(object? sender, RoutedEventArgs e)
     {
         Vm?.RotateCw();
@@ -2085,50 +2035,6 @@ public partial class MainWindow : Window
     {
         if (_cropAspect is double a && a > 0) _cropAspect = 1.0 / a;
     }
-    private void OnClearCropClick(object? sender, RoutedEventArgs e)
-    {
-        Vm?.ClearCrop();
-        // Reset the preset too. Leaving it showing "6×6" with no crop applied means the next
-        // free-hand drag is still locked to 1:1 for a ratio the user can no longer see.
-        // Index 0 is 自由, whose handler only clears _cropAspect — it applies no crop.
-        CropPresetCombo.SelectedIndex = 0;
-        // The frame just got BIGGER under a zoom and pan measured against the cropped one — the
-        // mirror of the CommitCrop case.
-        ResetZoom();
-    }
-
-    /// <summary>Pick an aspect preset: lock the crop drag ratio and drop a centred crop of that ratio.</summary>
-    private void OnCropPresetChanged(object? sender, SelectionChangedEventArgs e)
-    {
-        if (_syncingCropPreset) return;
-        // Fires during XAML init before named fields exist — read the index off the sender.
-        if (sender is not ComboBox combo) return;
-        int idx = combo.SelectedIndex;
-        if (idx < 0 || idx >= CropAspects.Length) return;
-        _cropAspect = CropAspects[idx];
-        if (Vm?.HasImage != true) return;
-        if (_cropAspect is null)
-        {
-            // 自由: keep whatever frame is on screen, just stop locking the ratio.
-            if (_mode == SampleMode.Crop) RenderCropFrame();
-            return;
-        }
-        // Picking a format ARMS the crop tool and puts a frame up — it no longer commits a crop
-        // outright. The user then drags it over the picture and confirms.
-        if (_mode != SampleMode.Crop)
-        {
-            ToggleButton? btn = ToggleFor(SampleMode.Crop);
-            SetTogglesExcept(btn);
-            if (btn is not null) btn.IsChecked = true;
-            // Seeds _cropDraft from the applied crop when there is one, which is what
-            // ReseedCropDraftFromCurrent then re-shapes to the chosen ratio.
-            EnterMode(SampleMode.Crop, Loc.T("裁切：拖动框内移动位置，拖角/拖边改变大小（选了预设则锁定比例）。回车应用，Esc 取消。"), useNegative: false);
-        }
-        // Re-shape whatever frame is up to the new ratio, keeping its longest edge and its
-        // centre, instead of discarding the user's placement for a fresh centred box.
-        ReseedCropDraftFromCurrent();
-    }
-
     private bool IsDustMode => _mode is SampleMode.DustAdd or SampleMode.DustErase;
 
     [StructLayout(LayoutKind.Sequential)]
@@ -2326,7 +2232,7 @@ public partial class MainWindow : Window
         EndCalibrationResize();
         EndDustStroke();
         ReleaseOverlayPointer();
-        SelRect.IsVisible = SelLine.IsVisible = false;
+        SelLine.IsVisible = false;
         UpdatePanCursor();
     }
 
@@ -2335,7 +2241,7 @@ public partial class MainWindow : Window
         if (IsDustComparing) return;
         var props = e.GetCurrentPoint(Overlay).Properties;
         if (props.IsLeftButtonPressed && !props.IsMiddleButtonPressed && !_panning && !_dragging
-            && (_mode is SampleMode.None or SampleMode.CalibrationRegion) && BeginCalibrationResize(e)) return;
+            && _mode == SampleMode.None && BeginCalibrationResize(e)) return;
         // Pan on middle drag from any mode, and on LEFT drag while browsing — left-drag is what
         // people actually reach for, and with no sampling tool armed it had no other job.
         // Right-drag used to pan too; that is now the preview's context menu (适合窗口 / 负片 /
@@ -2358,6 +2264,15 @@ public partial class MainWindow : Window
             return;
         }
         if (_mode == SampleMode.None || Vm is null || PreviewBitmap is null) return;
+        if (IsEyedropperMode(_mode))
+        {
+            if (props.PointerUpdateKind == PointerUpdateKind.LeftButtonPressed)
+            {
+                SampleEyedropperAt(e.GetPosition(Overlay));
+                e.Handled = true;
+            }
+            return;
+        }
         if (_mode == SampleMode.ManualSplit)
         {
             if (props.IsLeftButtonPressed) PressManualSplit(e);
@@ -2393,25 +2308,11 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (!IsLineMode(_mode) || !props.IsLeftButtonPressed) return;
         _dragging = true;
-        if (IsLineMode(_mode))
-        {
-            SelLine.StartPoint = _dragStart;
-            SelLine.EndPoint = _dragStart;
-            SelLine.IsVisible = true;
-        }
-        else
-        {
-            bool calibration = _mode == SampleMode.CalibrationRegion;
-            SelRect.Stroke = calibration ? PreviewOverlayStyle.CalibrationRegionBrush : PreviewOverlayStyle.MarqueeBrush;
-            SelRect.StrokeDashArray = calibration ? PreviewOverlayStyle.CalibrationRegionDash : PreviewOverlayStyle.MarqueeDash;
-            SelRect.Fill = calibration ? null : PreviewOverlayStyle.MarqueeFillBrush;
-            Canvas.SetLeft(SelRect, _dragStart.X);
-            Canvas.SetTop(SelRect, _dragStart.Y);
-            SelRect.Width = 0;
-            SelRect.Height = 0;
-            SelRect.IsVisible = true;
-        }
+        SelLine.StartPoint = _dragStart;
+        SelLine.EndPoint = _dragStart;
+        SelLine.IsVisible = true;
         CaptureOverlayPointer(e.Pointer);
     }
 
@@ -2427,7 +2328,7 @@ public partial class MainWindow : Window
             return;
         }
         if (_calibrationResize is not null) { ResizeCalibrationRegion(pointer); return; }
-        if (!_dragging && (_mode is SampleMode.None or SampleMode.CalibrationRegion) && !IsDustComparing)
+        if (!_dragging && _mode == SampleMode.None && !IsDustComparing)
         {
             if (CalibrationHitHandle(pointer) is { } handle)
             {
@@ -2435,8 +2336,7 @@ public partial class MainWindow : Window
                 if (!ReferenceEquals(Overlay.Cursor, want)) Overlay.Cursor = want;
                 return;
             }
-            if (_mode == SampleMode.None) UpdatePanCursor();
-            else if (!ReferenceEquals(Overlay.Cursor, CropCross)) Overlay.Cursor = CropCross;
+            UpdatePanCursor();
         }
         if (_mode == SampleMode.ManualSplit) { MoveManualSplit(pointer); return; }
         if (IsDustMode)
@@ -2469,19 +2369,7 @@ public partial class MainWindow : Window
         }
 
         if (!_dragging) return;
-        Point p = e.GetPosition(Overlay);
-        if (IsLineMode(_mode))
-        {
-            SelLine.EndPoint = p;
-            QueueWindowsPresentation();
-            return;
-        }
-        Canvas.SetLeft(SelRect, Math.Min(p.X, _dragStart.X));
-        Canvas.SetTop(SelRect, Math.Min(p.Y, _dragStart.Y));
-        SelRect.Width = Math.Abs(p.X - _dragStart.X);
-        SelRect.Height = Math.Abs(p.Y - _dragStart.Y);
-        SelRect.StrokeThickness = _mode == SampleMode.CalibrationRegion
-            ? PreviewOverlayStyle.FrameStrokeThickness / _zoom : PreviewOverlayStyle.FrameStrokeThickness;
+        SelLine.EndPoint = pointer;
         QueueWindowsPresentation();
     }
 
@@ -2532,7 +2420,6 @@ public partial class MainWindow : Window
 
         _dragging = false;
         ReleaseOverlayPointer();
-        SelRect.IsVisible = false;
         SelLine.IsVisible = false;
 
         if (mode == SampleMode.Crop)
@@ -2546,48 +2433,11 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (IsLineMode(mode))
-        {
-            ExitMode();
-            double? deg = StraightenAngle(_dragStart, end, vertical: mode == SampleMode.StraightenV);
-            if (deg is double d && Vm is not null) Vm.ApplyStraightenAngle(d);
-            else if (Vm is not null) Vm.StatusText = Loc.T("拉线太短，未取到角度——请沿参考边拉长一些。");
-            return;
-        }
-
-        var rect = ToNormalisedRect(_dragStart, end);
-        if (mode == SampleMode.CalibrationRegion)
-        {
-            ExitMode();
-            if (rect.HasValue) Vm?.SetCalibrationRegion(rect);
-            return;
-        }
-        // BEFORE ExitMode, which restores the positive view and with it clears the negative flag.
-        // The rect was drawn on the ORIENTED negative, so it has to come back into the raw
-        // buffer's axes while the view that produced it is still the one on screen — mapping it
-        // after the teardown asks a positive-view question about a negative-view drag and the
-        // turn is silently skipped.
-        if (rect is { } r && Vm is not null) rect = Vm.UnorientNegativeSampleRect(r);
+        if (!IsLineMode(mode)) return;
         ExitMode();
-        if (rect is null || Vm is null) return;
-
-        // Backstop. This runs inside Avalonia's pointer dispatch: anything that escapes here
-        // unwinds past the message loop and kills the process, taking every unsaved edit in the
-        // roll with it. The samplers guard themselves too; this is the guarantee that no future
-        // one can regress that. A rejected sample is a status line, never a lost session.
-        try
-        {
-            switch (mode)
-            {
-                case SampleMode.FilmBase: Vm.SampleFilmBase(rect.Value); break;
-                case SampleMode.DMax: Vm.SampleDMax(rect.Value); break;
-                case SampleMode.NeutralGrey: Vm.SampleNeutralGrey(rect.Value); break;
-                case SampleMode.DisplayNeutral: Vm.SampleDisplayNeutral(rect.Value); break;
-                case SampleMode.Black: Vm.SampleBlack(rect.Value); break;
-                case SampleMode.White: Vm.SampleWhite(rect.Value); break;
-            }
-        }
-        catch (Exception ex) { Vm.StatusText = Loc.T("采样失败：") + ex.Message; }
+        double? angle = StraightenAngle(_dragStart, end, vertical: mode == SampleMode.StraightenV);
+        if (angle is double degrees && Vm is not null) Vm.ApplyStraightenAngle(degrees);
+        else if (Vm is not null) Vm.StatusText = Loc.T("拉线太短，未取到角度——请沿参考边拉长一些。");
     }
 
     /// <summary>
@@ -2631,31 +2481,6 @@ public partial class MainWindow : Window
         return Math.Clamp(phi, -45.0, 45.0);
     }
 
-    /// <summary>Map two overlay points to a normalised (x,y,w,h) rect in image space,
-    /// undoing the Uniform letterbox (the bitmap is centred and scaled to fit).</summary>
-    private (double X, double Y, double W, double H)? ToNormalisedRect(Point a, Point b)
-    {
-        if (PreviewBitmap is not { } bmp) return null;
-        double iw = bmp.PixelSize.Width, ih = bmp.PixelSize.Height;
-        double cw = Overlay.Bounds.Width, ch = Overlay.Bounds.Height;
-        if (iw <= 0 || ih <= 0 || cw <= 0 || ch <= 0) return null;
-
-        double scale = Math.Min(cw / iw, ch / ih);
-        double dispW = iw * scale, dispH = ih * scale;
-        double offX = (cw - dispW) / 2, offY = (ch - dispH) / 2;
-
-        double x0 = (Math.Min(a.X, b.X) - offX) / dispW;
-        double y0 = (Math.Min(a.Y, b.Y) - offY) / dispH;
-        double w = Math.Abs(b.X - a.X) / dispW;
-        double h = Math.Abs(b.Y - a.Y) / dispH;
-
-        double x1 = Math.Clamp(x0 + w, 0, 1), y1 = Math.Clamp(y0 + h, 0, 1);
-        x0 = Math.Clamp(x0, 0, 1); y0 = Math.Clamp(y0, 0, 1);
-        w = x1 - x0; h = y1 - y0;
-        if (w < 0.005 || h < 0.005) return null;
-        return (x0, y0, w, h);
-    }
-
     // ── Import / export (file pickers need the window's StorageProvider) ─────────
     private async void OnOpenClick(object? sender, RoutedEventArgs e) => await ImportNewRollAsync();
 
@@ -2663,17 +2488,17 @@ public partial class MainWindow : Window
     /// here. Ends in 修片, because importing a roll is a request to start working on it.</summary>
     private Task ImportNewRollAsync() => ImportNewRollAsync(initialPaths: null);
 
-    internal async Task ImportNewRollAsync(IEnumerable<string>? initialPaths)
+    internal async Task ImportNewRollAsync(IEnumerable<string>? initialPaths, bool canAddToCurrent = false)
     {
-        if (Vm is null) return;
-        var dlg = new ImportDialog();
-        if (initialPaths is not null)
-            foreach (string path in initialPaths)
-                if (!dlg.Files.Contains(path)) dlg.Files.Add(path);
-        bool ok = await dlg.ShowDialog<bool>(this);
-        if (!ok || dlg.Result is not { } cfg) return;
+        if (Vm is not { } vm) return;
+        var import = new RollImportPanel(initialPaths ?? [], canAddToCurrent);
+        var notes = new Models.RollNotes { Format = "135", Canister = new(FilmType: "color-negative") };
+        var dialog = new RollInfoDialog(Loc.T("未命名卷"), notes, cameras: Catalog.Rolls.Select(roll => roll.CameraBody),
+            locations: Catalog.Rolls.Select(roll => roll.Location), import: import);
+        if (await dialog.ShowDialog<Models.ImportConfig?>(this) is not { } cfg) return;
 
-        await ImportConfigurationAsync(cfg);
+        if (import.AddToCurrent) await vm.AddImagesAsync(cfg.Paths);
+        else await ImportConfigurationAsync(cfg);
     }
 
     private async Task ImportConfigurationAsync(Models.ImportConfig cfg)
@@ -2721,7 +2546,7 @@ public partial class MainWindow : Window
         // Opt-in (import dialog → 底片分割). Unticked means every file is one frame, which is
         // right for a scan already cut in the scanner software and saves decoding the whole roll
         // just to find that out.
-        var scans = cfg.SplitStrips ? cfg.Paths.Where(ImportDialog.IsScan).ToList() : new List<string>();
+        var scans = cfg.SplitStrips ? cfg.Paths.Where(RollImportPanel.IsScan).ToList() : new List<string>();
         if (scans.Count == 0) { Vm.SetSplitPlans(Array.Empty<(string, IReadOnlyList<(double, double, double, double)>)>()); return true; }
 
         Vm.StatusText = Loc.T("正在识别底片分割 …");
@@ -2904,7 +2729,7 @@ public partial class MainWindow : Window
 
     // ── Project open / save (.ncproj) ───────────────────────────────────────────
     private static readonly FilePickerFileType NcProjType =
-        new(Loc.T("OpenRevelare 工程 (.ncproj)")) { Patterns = new[] { "*.ncproj" } };
+        new(Loc.T("Open-Revelare-Film 工程 (.ncproj)")) { Patterns = new[] { "*.ncproj" } };
 
     private async void OnOpenProjectClick(object? sender, RoutedEventArgs e)
     {
@@ -2964,7 +2789,7 @@ public partial class MainWindow : Window
         });
         if (folders.FirstOrDefault()?.TryGetLocalPath() is not { } folder) return;
         string destination = System.IO.Path.Combine(folder,
-            "OpenRevelare-archive-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N")[..6]);
+            "Open-Revelare-Film-archive-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N")[..6]);
         if (await vm.ArchiveProjectAsync(destination) is not { } project || _closePending || CloseApproved) return;
         await new InfoDialog(Loc.T("工程归档完成"),
             Loc.T("原片、已声明的校正文件和自定义 LUT 已复制到新目录。请保留整个目录；project.ncproj 使用相对路径，checksums.json 提供文件 SHA-256 校验值。当前卷继续在原位置保存，归档是操作开始时的编辑快照。")
@@ -3084,8 +2909,6 @@ public partial class MainWindow : Window
     private void OnDisableAutoLensCurrentClick(object? sender, RoutedEventArgs e) => Vm?.DisableAutoLensCorrection(false);
     private void OnDisableAutoLensRollClick(object? sender, RoutedEventArgs e) => Vm?.DisableAutoLensCorrection(true);
 
-    private void OnSyncLensSelectedClick(object? sender, RoutedEventArgs e) => Vm?.SyncLensSliders(false);
-    private void OnSyncLensRollClick(object? sender, RoutedEventArgs e) => Vm?.SyncLensSliders(true);
     private void OnResetLensCurrentClick(object? sender, RoutedEventArgs e) => Vm?.ResetLensSliders(false);
     private void OnResetLensRollClick(object? sender, RoutedEventArgs e) => Vm?.ResetLensSliders(true);
 
@@ -3231,7 +3054,7 @@ public partial class MainWindow : Window
 
     private async void OnPreferencesClick(object? sender, RoutedEventArgs e)
     {
-        await new PreferencesDialog().ShowDialog(this);
+        await new PreferencesDialog(Vm).ShowDialog(this);
         SyncQuickPreferenceControls();
         Vm?.RefreshViewingPreferences();
     }
@@ -3281,69 +3104,40 @@ public partial class MainWindow : Window
 
     private static string AppVersion => Services.AppInfo.Version;
 
-    /// <summary>
-    /// Background update check, 3 s after the window appears — the same shape as the Python
-    /// build's <c>QTimer.singleShot(3000, _run_update_check)</c>: delayed so it never slows
-    /// startup, and silent unless one of the two channels advertises something newer.
-    /// </summary>
     private async void StartBackgroundUpdateCheck()
     {
         await Task.Delay(3000);
-        Services.Updater.UpdateInfo? info = await Services.Updater.CheckAsync(AppVersion);
-        if (info is null) return;
-        // A modal dialog needs a window that is still there — the user may have quit in the
-        // meantime, or be mid-export in another modal.
         if (!IsVisible) return;
-        await ShowUpdateDialogAsync(info);
+        var result = await Services.Updater.CheckAsync(AppVersion);
+        if (IsVisible && result.Update is { } update) await ShowUpdateDialogAsync(update);
     }
 
     private async void OnCheckUpdateClick(object? sender, RoutedEventArgs e)
     {
         if (Vm is not null) Vm.StatusText = Loc.T("正在检查更新 …");
-        // Manual check uses Python's longer 8 s timeout: the user is watching, so waiting is
-        // preferable to a false "已是最新版本".
-        Services.Updater.UpdateInfo? info = await Services.Updater.CheckAsync(AppVersion, 8);
+        var result = await Services.Updater.CheckAsync(AppVersion, 8);
         if (Vm is not null) Vm.StatusText = "";
-        if (info is null)
+        if (!IsVisible) return;
+        if (result.Update is { } update)
         {
-            await new InfoDialog(Loc.T("检查更新"), Loc.F($"当前已是最新版本（{AppVersion}）。")).ShowDialog(this);
+            await ShowUpdateDialogAsync(update);
             return;
         }
-        await ShowUpdateDialogAsync(info);
+        string message = result.Succeeded
+            ? Loc.F($"没有更新的正式版。当前使用 Open-Revelare-Film {AppVersion}。")
+            : Loc.T("无法查询 Open-Revelare-Film 的 GitHub 发布记录，请稍后重试。");
+        await new InfoDialog(Loc.T("检查更新"), message).ShowDialog(this);
     }
 
-    /// <summary>
-    /// The 发现新版本 notice — 前往下载 opens the download URL, 稍后再说 dismisses. When Gitee also
-    /// carries the release a 国内镜像下载 button sits beside them: which host a user can actually
-    /// reach is not something the check can tell (a proxied GitHub answers the API and still fails
-    /// on the asset), so both are offered rather than guessed at. See Services.Updater.
-    /// </summary>
     private async Task ShowUpdateDialogAsync(Services.Updater.UpdateInfo info)
     {
-        // Already plain text whichever channel it came from — Updater flattens the manifest's
-        // HTML and GitHub's Markdown, because only it knows which one it just read.
-        string changelog = info.Changelog;
-        string body = Loc.F($"OpenRevelare {info.Version} 已发布") +
+        string body = Loc.F($"Open-Revelare-Film {info.Version} 已发布") +
             (string.IsNullOrEmpty(info.ReleaseDate) ? "" : $"（{info.ReleaseDate}）") +
-            Loc.F($"，当前 {AppVersion}。\n\n") +
-            (string.IsNullOrEmpty(changelog) ? "" : Loc.F($"更新说明：\n{changelog}\n\n")) +
-            (string.IsNullOrEmpty(info.DownloadUrl) ? "" : Loc.F($"下载地址：\n{info.DownloadUrl}\n\n")) +
-            (string.IsNullOrEmpty(info.MirrorDownloadUrl)
-                ? "" : Loc.F($"国内镜像：\n{info.MirrorDownloadUrl}\n\n")) +
-            // 三个平台的「怎么装」完全不同，别只写 Windows 的。链接本身也是按平台挑的，
-            // 见 Updater.PlatformDownloadUrl。
-            (OperatingSystem.IsMacOS()
-                ? Loc.T("下载后打开 dmg，把 OpenRevelare 拖进「应用程序」覆盖旧版即可。首次打开若提示「已损坏」，在终端执行 xattr -dr com.apple.quarantine /Applications/OpenRevelare.app。")
-                : OperatingSystem.IsLinux()
-                ? Loc.T("下载后给新的 AppImage 加上可执行权限（chmod +x）替换旧文件即可。")
-                : Loc.T("安装包会直接覆盖当前版本，无需先卸载。"))
-            + Loc.T("偏好设置与卷目录都保留在原处。");
-        var dlg = new InfoDialog(Loc.T("发现新版本"), body);
-        if (!string.IsNullOrEmpty(info.DownloadUrl))
-            dlg.WithAction(Loc.T("前往下载"), Loc.T("稍后再说"), () => Services.Updater.OpenUrl(info.DownloadUrl));
-        if (!string.IsNullOrEmpty(info.MirrorDownloadUrl))
-            dlg.WithSecondaryAction(Loc.T("国内镜像下载"),
-                                    () => Services.Updater.OpenUrl(info.MirrorDownloadUrl));
-        await dlg.ShowDialog(this);
+            Loc.F($"。当前使用 Open-Revelare-Film {AppVersion}。\n\n") +
+            (string.IsNullOrEmpty(info.Changelog) ? "" : Loc.F($"更新说明：\n{info.Changelog}\n\n")) +
+            Loc.F($"下载地址：\n{info.DownloadUrl}\n\n");
+        await new InfoDialog(Loc.T("发现新版本"), body)
+            .WithAction(Loc.T("前往下载"), Loc.T("稍后再说"), () => Services.Updater.OpenUrl(info.DownloadUrl))
+            .ShowDialog(this);
     }
 }

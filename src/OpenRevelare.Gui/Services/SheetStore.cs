@@ -1,9 +1,11 @@
+using System.IO.Compression;
+using Avalonia.Media.Imaging;
 using OpenRevelare.Core;
 
 namespace OpenRevelare.Gui.Services;
 
 /// <summary>
-/// Cached full-roll frame renders and short film strips for the library.
+/// Cached full-roll frame renders and ordered frame thumbnails for the library.
 ///
 /// Lives in %LOCALAPPDATA% (or a user-chosen directory), NOT in the config dir: it is regenerable
 /// cache, and cache does not belong in the folder that holds the license and the settings. Losing
@@ -15,18 +17,18 @@ public static class SheetStore
     /// roll cover is never displayed larger than a card — storing 3072 would nearly double the
     /// footprint to sharpen an image nothing zooms into.</summary>
     public const int MaxLong = 2048;
-    internal const int PreviewWidth = 1536;
 
     /// <summary>Quality 82: at this size the difference from 88 is invisible on a cover and worth
     /// ~20% of the file. The exported sheet the user actually keeps is still written at 92.</summary>
     private const int Quality = 82;
 
-    public static string Dir
+    public static string Dir => string.IsNullOrWhiteSpace(Settings.Current.SheetCacheDirectory)
+        ? DefaultDir : Settings.Current.SheetCacheDirectory;
+
+    public static string DefaultDir
     {
         get
         {
-            string custom = Settings.Current.SheetCacheDirectory;
-            if (!string.IsNullOrWhiteSpace(custom)) return custom;
             string local = OperatingSystem.IsWindows()
                 ? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)
                 : Environment.GetEnvironmentVariable("XDG_CACHE_HOME")
@@ -36,21 +38,71 @@ public static class SheetStore
     }
 
     public static string PathFor(string rollId) => Path.Combine(Dir, rollId + ".jpg");
-    internal static string PreviewPathFor(string rollId) => Path.Combine(Dir, rollId + ".preview-v6.png");
-    internal static string PreviousPreviewPathFor(string rollId) => Path.Combine(Dir, rollId + ".preview-v5.png");
-    internal static string OlderPreviewPathFor(string rollId) => Path.Combine(Dir, rollId + ".preview-v4.png");
+    internal static string PreviewPathFor(string rollId) => Path.Combine(Dir, rollId + ".preview-v10.zip");
+
+    private static IEnumerable<string> LegacyPreviewPaths(string rollId)
+    {
+        for (int version = 9; version >= 4; version--)
+            yield return Path.Combine(Dir, $"{rollId}.preview-v{version}.png");
+    }
+
+    internal static bool HasPreview(string rollId) => File.Exists(PreviewPathFor(rollId));
+
+    // Entries use the frame index, not the source filename: several split frames can
+    // share a file. Leave an empty entry on a failed decode to preserve frame order.
+    internal static void SaveFrames(string path, IReadOnlyList<ImageBuffer?> frames)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        ExportFile.Write(path, stage =>
+        {
+            using var stream = File.Create(stage);
+            using var zip = new ZipArchive(stream, ZipArchiveMode.Create);
+            for (int i = 0; i < frames.Count; i++)
+            {
+                using var entry = zip.CreateEntry($"{i}.jpg", CompressionLevel.NoCompression).Open();
+                if (frames[i] is { } photo) entry.Write(JpegIO.EncodeJpeg(photo));
+            }
+        });
+    }
+
+    internal static Bitmap?[]? ReadFrames(string path, int count)
+    {
+        if (!File.Exists(path)) return null;
+        var frames = new Bitmap?[count];
+        try
+        {
+            using var zip = ZipFile.OpenRead(path);
+            if (zip.Entries.Count != count) return null;
+            for (int i = 0; i < count; i++)
+            {
+                var entry = zip.GetEntry($"{i}.jpg") ?? throw new InvalidDataException();
+                if (entry.Length == 0) continue;
+                using var data = entry.Open();
+                using var stream = new MemoryStream();
+                data.CopyTo(stream);
+                stream.Position = 0;
+                frames[i] = new Bitmap(stream);
+            }
+            return frames;
+        }
+        catch (Exception)
+        {
+            foreach (var photo in frames) photo?.Dispose();
+            return null;
+        }
+    }
 
     public static bool Exists(string rollId) => File.Exists(PathFor(rollId));
 
     /// <summary>Write a roll's sheet, then bring the store back under budget.</summary>
-    internal static void Save(string rollId, ImageBuffer sheet, byte[] preview, string format)
+    internal static void Save(string rollId, ImageBuffer sheet, ImageBuffer?[] photos, string format)
     {
         Directory.CreateDirectory(Dir);
         // The temp-and-replace this used to do by hand now lives in ExportFile, which
         // JpegIO.ExportJpeg routes through — so the roll list still never sees a half-written
         // cover, and there is one implementation of the dance instead of two.
         JpegIO.ExportJpeg(sheet, PathFor(rollId), Quality, FilmIndexCover.CacheFormatPrefix + format);
-        ExportFile.Write(PreviewPathFor(rollId), path => File.WriteAllBytes(path, preview));
+        SaveFrames(PreviewPathFor(rollId), photos);
         DeleteLegacyPreviews(rollId);
         Trim();
     }
@@ -69,8 +121,7 @@ public static class SheetStore
 
     private static void DeleteLegacyPreviews(string rollId)
     {
-        DeleteFile(PreviousPreviewPathFor(rollId));
-        DeleteFile(OlderPreviewPathFor(rollId));
+        foreach (string path in LegacyPreviewPaths(rollId)) DeleteFile(path);
         DeleteFile(Path.Combine(Dir, rollId + ".preview-v3.png"));
         DeleteFile(Path.Combine(Dir, rollId + ".preview-v2.png"));
         DeleteFile(Path.Combine(Dir, rollId + ".preview.png"));
@@ -83,7 +134,7 @@ public static class SheetStore
     }
 
     private static IEnumerable<FileInfo> CachedFiles(DirectoryInfo dir) =>
-        dir.EnumerateFiles("*.jpg").Concat(dir.EnumerateFiles("*.preview*.png"));
+        dir.EnumerateFiles("*.jpg").Concat(dir.EnumerateFiles("*.preview*.png")).Concat(dir.EnumerateFiles("*.preview*.zip"));
 
     /// <summary>Total bytes on disk — shown in preferences so the cost is never a mystery.</summary>
     public static long TotalBytes()

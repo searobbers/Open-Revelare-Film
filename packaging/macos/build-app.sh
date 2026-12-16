@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 把 self-contained 产物装配成 OpenRevelare.app，可选出 .dmg。
+# 把 self-contained 产物装配成 Open-Revelare-Film.app，可选出 .dmg。
 #
 #   ./packaging/macos/build-app.sh                          # 当前架构，ad-hoc 签名
 #   ./packaging/macos/build-app.sh --arch x64 --dmg
@@ -33,8 +33,8 @@ done
 case "$ARCH" in arm64|x64) ;; *) echo "错误：--arch 只接受 arm64 / x64"; exit 1 ;; esac
 
 RID="osx-$ARCH"
-PUB="$ROOT/publish/$RID"
-APP="$ROOT/publish/OpenRevelare.app"
+PUB="${PUBLISH_DIR:-$ROOT/publish/$RID}"
+APP="$ROOT/publish/Open-Revelare-Film.app"
 VERSION="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' \
   "$ROOT/src/OpenRevelare.Gui/OpenRevelare.Gui.csproj" | head -1)"
 [ -n "$VERSION" ] || { echo "错误：没能从 OpenRevelare.Gui.csproj 读出 <Version>"; exit 1; }
@@ -72,7 +72,9 @@ echo "==> 装配 $APP"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp -a "$PUB/." "$APP/Contents/MacOS/"
-chmod +x "$APP/Contents/MacOS/OpenRevelare"      # 跨机拷来的产物会丢执行位
+# The apphost locates its managed assembly by an embedded name, independent of its own filename.
+mv "$APP/Contents/MacOS/OpenRevelare" "$APP/Contents/MacOS/Open-Revelare-Film"
+chmod +x "$APP/Contents/MacOS/Open-Revelare-Film"      # 跨机拷来的产物会丢执行位
 find "$APP/Contents/MacOS" -name '*.pdb' -delete
 
 sed "s/@VERSION@/$VERSION/g" "$HERE/Info.plist.in" > "$APP/Contents/Info.plist"
@@ -82,27 +84,19 @@ sed "s/@VERSION@/$VERSION/g" "$HERE/Info.plist.in" > "$APP/Contents/Info.plist"
 cp "$ROOT/THIRD_PARTY_NOTICES.txt" "$ROOT/LICENSE" "$APP/Contents/Resources/"
 
 # ── 图标 ───────────────────────────────────────────────────────────────────
-# 1024 的母版优先从 svg 渲染（brew install librsvg）；没有就拿 512 的 png 放大，
-# 只有 @2x 那两档会略糊。
-ICONS="$ROOT/src/OpenRevelare.Gui/Assets/icons"
+# Use the supplied full-resolution PNG for every size, including Retina.
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
-MASTER="$TMP/master.png"
-if command -v rsvg-convert >/dev/null 2>&1; then
-  rsvg-convert -w 1024 -h 1024 "$ICONS/app.svg" -o "$MASTER"
-else
-  echo "    （没装 rsvg-convert，用 app-512.png 放大母版；brew install librsvg 可去掉这一步）"
-  sips -z 1024 1024 "$ICONS/app-512.png" --out "$MASTER" >/dev/null
-fi
+MASTER="$ROOT/docs/assets/logo.png"
 
 SET="$TMP/open-revelare.iconset"; mkdir -p "$SET"
 for sz in 16 32 128 256 512; do
   sips -z $sz $sz "$MASTER" --out "$SET/icon_${sz}x${sz}.png" >/dev/null
   sips -z $((sz*2)) $((sz*2)) "$MASTER" --out "$SET/icon_${sz}x${sz}@2x.png" >/dev/null
 done
-iconutil -c icns "$SET" -o "$APP/Contents/Resources/open-revelare.icns"
+iconutil -c icns "$SET" -o "$APP/Contents/Resources/Open-Revelare-Film.icns"
 
 # ── 签名 ───────────────────────────────────────────────────────────────────
-MAIN="$APP/Contents/MacOS/OpenRevelare"
+MAIN="$APP/Contents/MacOS/Open-Revelare-Film"
 
 # ⚠ ad-hoc 路线**不做 bundle 级签名**，这是想清楚之后的选择，不是偷懒：
 #
@@ -151,7 +145,7 @@ codesign -dv "$MAIN" 2>&1 | head -3 || true
 # 文件名里的架构写 arm64 / x86_64，不是 RID 里的 x64：客户端更新器按这两个词挑包
 # （Updater.PlatformAssetUrl），Linux 的 AppImage 也叫 x86_64，三处同一套叫法。
 DMG_ARCH="$ARCH"; [ "$ARCH" = "x64" ] && DMG_ARCH=x86_64
-DMG="$ROOT/installer/OpenRevelare-${VERSION}-${DMG_ARCH}.dmg"
+DMG="$ROOT/installer/Open-Revelare-Film-${VERSION}-${DMG_ARCH}.dmg"
 if [ "$MAKE_DMG" = 1 ]; then
   echo "==> 生成 dmg"
   mkdir -p "$ROOT/installer"
@@ -159,7 +153,7 @@ if [ "$MAKE_DMG" = 1 ]; then
   cp -a "$APP" "$STAGE/"
   ln -s /Applications "$STAGE/Applications"       # 拖进去即安装
   rm -f "$DMG"
-  hdiutil create -volname "OpenRevelare $VERSION" -srcfolder "$STAGE" \
+  hdiutil create -volname "Open-Revelare-Film $VERSION" -srcfolder "$STAGE" \
     -fs HFS+ -format UDZO -ov "$DMG" >/dev/null
   [ "$SIGN" = "-" ] || codesign --force --sign "$SIGN" --timestamp "$DMG"
   du -h "$DMG"
@@ -185,7 +179,7 @@ if [ "$SIGN" = "-" ]; then
 
 ⚠ ad-hoc 签名（本项目不买 Apple Developer Program，刻意如此），Gatekeeper 会拦。
   下载页必须原样带上这段，两条二选一，新旧系统都有效：
-    1. xattr -dr com.apple.quarantine /Applications/OpenRevelare.app
+    1. xattr -dr com.apple.quarantine /Applications/Open-Revelare-Film.app
     2. 双击一次被拦后 → 系统设置 → 隐私与安全性 → 仍要打开
   别只写「右键 → 打开」：macOS 15 (Sequoia) 起 Apple 取消了这个绕过入口。
 EOF

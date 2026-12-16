@@ -83,7 +83,7 @@ public partial class MainViewModel
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(DisplayStatus), nameof(ShowProgress), nameof(CanRestoreProjectReferences), nameof(CanShowBatchExportReport), nameof(CanInspectProjectDependencies), nameof(HasTaskCenterContent), nameof(TaskCenterForegroundText), nameof(TaskCenterSummary))]
     [NotifyPropertyChangedFor(nameof(CanManualSplit), nameof(CanSyncManualSplit))]
-    [NotifyPropertyChangedFor(nameof(CanEditDensitySync), nameof(CanSyncDensity))]
+    [NotifyPropertyChangedFor(nameof(CanEditDensitySync), nameof(CanSyncDensity), nameof(CanOpenFrameSync))]
     private bool _hasLongTask;
 
     [ObservableProperty] private bool _canCancelLongTask;

@@ -40,7 +40,7 @@ internal sealed class CanisterConnectionEditor : Control
         double filmHeight = Connection.HeightIn(box);
         Point bottom = top + new Vector(0, filmHeight);
         _canister.Draw(context, box);
-        FilmIndexCover.DrawConnectionSample(context, top, filmHeight);
+        FilmIndexCover.DrawConnectionSample(context, top, filmHeight, _canister.MediumFormat);
         DrawGuides(GuideShadow);
         DrawGuides(Guide);
         context.DrawEllipse(Guide.Brush, GuideShadow, top, 4, 4);

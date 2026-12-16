@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -55,9 +56,7 @@ internal sealed partial class DeviceCalibrationDialog : Window
         _scanWorkflow.ItemsSource = new[] { Loc.T("选择已有校准流程"), "SilverFast IT8", "VueScan IT8", "ArgyllCMS", Loc.T("厂家维护校准"), Loc.T("高级：实测密度响应") };
         _saved.PlaceholderText = Loc.T("选择已保存的配置");
         _body.Children.Add(new TextBlock { Text = Loc.T("设备配置"), Classes = { "dialogTitle" } });
-        var profileActions = DialogLayout.Actions(Action("新建", New), Action("导入配置…", Import));
-        DockPanel.SetDock(profileActions, Dock.Right);
-        _body.Children.Add(new DockPanel { Children = { profileActions, _saved } });
+        _body.Children.Add(ProfileRow());
         Field("采集方式", _kind);
         Field("设备型号", _model);
         Field("配置名称（默认使用设备型号）", _name);
@@ -105,8 +104,8 @@ internal sealed partial class DeviceCalibrationDialog : Window
         _scannerFields.Children.Add(DialogLayout.Actions(
             Resource("SilverFast 参考数据", "https://www.silverfast.com/it8calibration/en.html"),
             Resource("Wolf Faust 色靶与数据", "https://www.colorreference.de/targets/index.html"),
-            Resource("VueScan 校准说明", "https://www.hamrick.com/vuescan/html/vuesc17.htm")));
-        _scannerFields.Children.Add(DialogLayout.Actions(Resource("透射阶梯与校准参考", "https://www.stouffer.net/TransPage.htm")));
+            Resource("VueScan 校准说明", "https://www.hamrick.com/vuescan/html/vuesc17.htm"),
+            Resource("透射阶梯与校准参考", "https://www.stouffer.net/TransPage.htm")));
         Field("参考类型", _role, _details); _details.Children.Add(_files);
         var add = Action("添加参考…", AddReference);
         var remove = Action("移除选中参考", () => { if (_files.SelectedIndex is int i && i >= 0) { _references.RemoveAt(i); RefreshFiles(); } return Task.CompletedTask; });
@@ -124,10 +123,19 @@ internal sealed partial class DeviceCalibrationDialog : Window
                 },
             },
         });
-        var close = new Button { Content = Loc.T("关闭"), IsCancel = true }; close.Click += (_, _) => Close();
+        var close = CreateButton("关闭", isCancel: true);
+        close.Click += (_, _) => Close();
         _footer.Children.Add(new ScrollViewer { Content = _status, MaxHeight = 96 });
         _footer.Children.Add(DialogLayout.Actions(Action("导出配置…", Export), Action("保存配置", Save), close));
-        Content = DialogLayout.Compose(_body, _footer);
+        var layout = DialogLayout.Compose(_body, _footer);
+        // Expanded sections can make the scroll presenter wider than the window.
+        // Keep actions inside both the dialog inset and the scrollbar.
+        _body.HorizontalAlignment = HorizontalAlignment.Left;
+        var scroll = (ScrollViewer)_body.Parent!;
+        void FitBody() => _body.Width = Math.Min(layout.Bounds.Width, scroll.Viewport.Width);
+        layout.SizeChanged += (_, _) => FitBody();
+        scroll.ScrollChanged += (_, _) => FitBody();
+        Content = layout;
         _kind.SelectionChanged += (_, _) => UpdateWorkflow();
         _measurement.SelectionChanged += (_, _) => UpdateMeasurementNote();
         _inputState.SelectionChanged += (_, _) => UpdateMeasurementNote();
@@ -140,6 +148,19 @@ internal sealed partial class DeviceCalibrationDialog : Window
         UpdateWorkflow();
         RefreshFiles();
         UpdateMeasurementNote();
+    }
+
+    private DockPanel ProfileRow()
+    {
+        _saved.VerticalAlignment = VerticalAlignment.Center;
+        var actions = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 8,
+            Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
+            Children = { Action("新建", New), Action("导入配置…", Import) },
+        };
+        DockPanel.SetDock(actions, Dock.Right);
+        return new DockPanel { Children = { actions, _saved } };
     }
 
     private void Field(string label, Control control, StackPanel? section = null)
@@ -158,9 +179,29 @@ internal sealed partial class DeviceCalibrationDialog : Window
         _cameraWorkflow.Children.Add(new DockPanel { Children = { button, file } });
     }
 
+    private static Button CreateButton(string label, bool isCancel = false)
+    {
+        var fullName = Loc.T(label);
+        var caption = Loc.T(label, "DeviceAction");
+        var button = new Button
+        {
+            Content = caption, IsCancel = isCancel,
+            Width = 76, Height = 32, Padding = new Thickness(3, 1),
+            HorizontalContentAlignment = HorizontalAlignment.Center,
+            VerticalContentAlignment = VerticalAlignment.Center,
+        };
+        if (!isCancel) button.Classes.Add("deviceAction");
+        if (caption != fullName)
+        {
+            ToolTip.SetTip(button, fullName);
+            AutomationProperties.SetName(button, fullName);
+        }
+        return button;
+    }
+
     private Button Action(string label, Func<Task> work)
     {
-        var button = new Button { Content = Loc.T(label) };
+        var button = CreateButton(label);
         button.Click += async (_, _) =>
         {
             _body.IsEnabled = false; _footer.IsEnabled = false;

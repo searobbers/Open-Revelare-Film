@@ -18,6 +18,7 @@ public sealed class PromptDialog : Window
 
     public PromptDialog(string title, string label, string initial)
     {
+        Classes.Add("hasHeading");
         Title = title;
         Width = 400;
         SizeToContent = SizeToContent.Height;

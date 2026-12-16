@@ -18,6 +18,7 @@ public partial class MainViewModel
     public bool CanApplySceneToRoll => HasOtherFrames && HasSceneSyncGroups;
     public int ContextTargetCount => FrameScope.OtherFrames(Frames, CurrentFrame, HasFrameSelection).Count;
     public bool CanApplyContextTargets => ContextTargetCount > 0;
+    public bool CanOpenFrameSync => CanEditDensitySync && CanApplyContextTargets;
     public string BroadcastSourceText => CurrentFrame is { } source ? Loc.F($"来源：{source.FileName}") : "";
     public string BroadcastTargetText => HasFrameSelection
         ? Loc.F($"目标：勾选 {ContextTargetCount} 帧")

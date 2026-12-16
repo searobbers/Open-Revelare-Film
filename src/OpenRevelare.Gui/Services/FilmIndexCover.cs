@@ -1,5 +1,3 @@
-using System.Buffers.Binary;
-using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Avalonia;
@@ -15,26 +13,33 @@ using SixLabors.ImageSharp.PixelFormats;
 namespace OpenRevelare.Gui.Services;
 
 /// <summary>Draws the full roll index and its single-strip library preview.</summary>
-internal static class FilmIndexCover
+internal static partial class FilmIndexCover
 {
     // 135 geometry and the default index layout follow Judian99/film-index-generator.
     private const double StandardWidth = 36;
     private const double StandardPitch = 38;
     private const double SprocketPitch = 4.75;
-    private const double HoleWidth = StandardWidth * .058;
-    private const double SprocketZone = StandardWidth * .10;
-    private const double HoleHeight = SprocketZone * .76;
-    private const double EdgeTextHeight = StandardWidth * .068;
-    private const double SprocketShift = StandardWidth * .022;
-    private const double SprocketInset = EdgeTextHeight - SprocketShift + (SprocketZone - HoleHeight) / 2;
+    private const double HoleWidth = 1.98;
+    private const double HoleHeight = 2.80;
+    private const double SprocketInset = 2.00;
     private const double SheetInset = StandardWidth * .18;
     private const double RowGap = StandardWidth * .14;
-    private const int PreviewSlots = 4;
+    private const int StandardVisibleFrames = 4;
     private const double PreviewInset = 2;
     private const double PreviewHeight = 48;
     private const double PreviewCanisterWidth = 27;
     private const double PreviewLeaderShoulder = 12;
-    private static readonly Layout PreviewLayout = Plan("135") with { Leader = 44 };
+    private static readonly Layout ReferenceLayout = Plan("135") with { Leader = 44 };
+    private static Layout PreviewLayout(string format)
+    {
+        var layout = Plan(format);
+        if (!layout.Perforated)
+            return layout with { FrameW = 56 * layout.FrameW / layout.FrameH, FrameH = 56, Band = 2.5, Gap = 3, Inset = 2 };
+        // Two half-frame exposures share the same eight perforations as a full frame.
+        if (layout.FrameW == 18) return layout with { Gap = 1, Leader = 44 };
+        if (layout.FrameW != 36) return layout with { Leader = 44 };
+        return layout with { FrameW = 36.25, FrameH = 24.3, Band = 5.35, Gap = 1.75, Leader = 44 };
+    }
     private static readonly IBrush BlackFilm = new SolidColorBrush(Color.FromRgb(6, 6, 6));
     private static readonly IBrush IndexFilm = new LinearGradientBrush
     {
@@ -50,11 +55,12 @@ internal static class FilmIndexCover
         },
     };
     private static double PreviewWidth => PreviewInset * 2 + PreviewCanisterWidth
-        + PreviewLayout.RowWidth(PreviewSlots, PreviewLayout.Leader);
+        + ReferenceLayout.RowWidth(StandardVisibleFrames, ReferenceLayout.Leader);
     internal static double PreviewAspect => PreviewWidth / PreviewHeight;
     private static readonly string[] CanisterColors = ["#C87B35", "#B64343", "#3D865C", "#3C72A3", "#9170A1", "#C6A34A"];
     private const int DxModules = 31;
     private const double DxHalfPitch = 4 * SprocketPitch;
+    private const double DxBandHeight = 2.17;
 
     internal sealed record Layout(double FrameW, double FrameH, double Gap, int Columns, int FirstColumns,
                                   double CanisterSpace, double Leader, double Inset, double Band, bool Perforated)
@@ -66,7 +72,8 @@ internal static class FilmIndexCover
 
     private sealed record Row(Rect Strip, int Start, int Count, double Leader, double LeadingFilm);
 
-    internal const string CacheFormatPrefix = "OpenRevelare film index: ";
+    internal const string CacheFormatPrefix = ProductIdentity.Name + " film index: ";
+    private const string LegacyCacheFormatPrefix = "OpenRevelare film index: ";
 
     internal static Layout Plan(string format)
     {
@@ -102,7 +109,7 @@ internal static class FilmIndexCover
         double leader = half ? 2 * (frameW + gap) : StandardPitch;
         int firstColumns = half ? 10 : Math.Max(1, (int)((normalFrameArea - leader + gap) / (frameW + gap)));
         return new Layout(frameW, 24, gap, count, firstColumns, leader, leader, StandardWidth * (.085 - .04),
-                          Math.Max((35.0 - 24) / 2, SprocketZone + EdgeTextHeight - SprocketShift), true);
+                          (35.0 - 24) / 2, true);
     }
 
     internal static RenderTargetBitmap Compose(IReadOnlyList<ImageBuffer?> frames, RollNotes notes, string rollId,
@@ -130,40 +137,42 @@ internal static class FilmIndexCover
                 ctx.FillRectangle(paperLines, new Rect(0, y, width, pixel));
             if (!exporting) canister.Draw(ctx, box);
             foreach (var row in rows)
-                DrawRow(ctx, row.Strip, layout, frames, row.Start, row.Count, row.Leader, label, images,
+                DrawRow(ctx, row.Strip, layout, row.Start, row.Count, row.Leader, label,
+                    (index, slot) => DrawFrame(ctx, frames[index], slot, images), fullIndex: true,
                     leadingFilm: row.LeadingFilm, squareStart: exporting && row.Start == 0);
             if (exporting) canister.Draw(ctx, box);
         });
     }
 
-    internal static int[] PickPreviewFrames(IEnumerable<int> available, string rollId)
+    // Retain separate photos. A single bitmap for a long roll exceeds GPU texture
+    // limits, and changing the gauge must never bake the previous gate into a photo.
+    internal static FilmStrip CreateStrip(Bitmap?[] photos, RollNotes notes, string rollId)
     {
-        int[] indices = available.ToArray();
-        int seed = BinaryPrimitives.ReadInt32LittleEndian(SHA256.HashData(Encoding.UTF8.GetBytes(rollId)));
-        new Random(seed).Shuffle(indices.AsSpan());
-        return indices.Take(PreviewSlots).Order().ToArray();
+        var layout = PreviewLayout(notes.Format);
+        var canister = Canister(notes, rollId, photos.Length, !layout.Perforated, displaySize: 1200);
+        var (box, strip, width, height) = PreviewGeometry(canister, notes, photos.Length, layout);
+        var label = FilmLabel(notes);
+        return new FilmStrip(photos, canister.LibraryArtwork ?? canister.Artwork, new Size(width, height), strip.Left,
+            ctx => canister.Draw(ctx, box),
+            ctx => DrawRow(ctx, strip, layout, 0, photos.Length, layout.Leader, label,
+                (index, slot) =>
+                {
+                    if (photos[index] is { } photo) FitPhoto(ctx, photo, slot);
+                }, fullIndex: false, leaderShoulder: layout.Perforated ? PreviewLeaderShoulder : 0));
     }
 
-    internal static RenderTargetBitmap ComposePreview(IReadOnlyList<ImageBuffer?> frames, IReadOnlyList<int> indices,
-        RollNotes notes, string rollId, int frameCount, int maxEdge)
+    internal static double ReferenceWidth => PreviewWidth;
+
+    private static (Rect Box, Rect Strip, double Width, double Height) PreviewGeometry(
+        RollCanisterPreview canister, RollNotes notes, int count, Layout layout)
     {
-        var canister = Canister(notes, rollId, frameCount, !Plan(notes.Format).Perforated);
-        using var artwork = canister.LibraryArtwork ?? canister.Artwork;
-        Layout layout = PreviewLayout;
         var guides = FilmConnectionGuides.From(notes.Canister);
         Rect box = CanisterBounds(canister, guides, layout.StripH, new Point(PreviewInset, PreviewInset));
         double height = Math.Max(PreviewHeight, box.Height + 2 * PreviewInset);
         box = new Rect(box.X, (height - box.Height) / 2, box.Width, box.Height);
-        var gates = new ImageBuffer?[Math.Max(1, indices.Count)];
-        for (int i = 0; i < indices.Count; i++) gates[i] = frames[indices[i]];
-        var strip = new Rect(guides.TopIn(box), new Size(layout.RowWidth(gates.Length, layout.Leader), layout.StripH));
+        var strip = new Rect(guides.TopIn(box), new Size(layout.RowWidth(count, layout.Leader), layout.StripH));
         double width = Math.Max(PreviewWidth, Math.Max(box.Right, strip.Right) + PreviewInset);
-        return Render(width, height, maxEdge, (ctx, images) =>
-        {
-            canister.Draw(ctx, box);
-            DrawRow(ctx, strip, layout, gates, 0, gates.Length, layout.Leader, FilmLabel(notes), images,
-                    indices, PreviewLeaderShoulder);
-        });
+        return (box, strip, width, height);
     }
 
     private static Rect CanisterBounds(RollCanisterPreview canister, FilmConnectionGuides guides,
@@ -173,14 +182,15 @@ internal static class FilmIndexCover
         return new Rect(origin, new Size(height * canister.ArtworkAspect, height));
     }
 
-    internal static void DrawConnectionSample(DrawingContext ctx, Point topLeft, double filmHeight)
+    internal static void DrawConnectionSample(DrawingContext ctx, Point topLeft, double filmHeight, bool mediumFormat)
     {
-        double scale = filmHeight / PreviewLayout.StripH;
+        var layout = PreviewLayout(mediumFormat ? "120" : "135");
+        double scale = filmHeight / layout.StripH;
         using var transform = ctx.PushTransform(Matrix.CreateScale(scale, scale)
             * Matrix.CreateTranslation(topLeft.X, topLeft.Y));
-        var strip = new Rect(0, 0, 26, PreviewLayout.StripH);
+        var strip = new Rect(0, 0, 26, layout.StripH);
         ctx.FillRectangle(BlackFilm, strip);
-        DrawSprockets(ctx, strip, PreviewLayout, 0);
+        if (layout.Perforated) DrawSprockets(ctx, strip, layout, 0);
     }
 
     // Recover preview pixels from a matching cached film index when upgrading the library.
@@ -188,11 +198,17 @@ internal static class FilmIndexCover
     internal static ImageBuffer?[]? ReadCachedFrames(string path, string format, int frameCount, IReadOnlyList<int> indices)
     {
         if (frameCount <= 0) return null;
+        bool halfFrame = Plan(format).FrameW == 18;
         using var jpeg = SixLabors.ImageSharp.Image.Load<Rgb24>(path);
         if (jpeg.Metadata.ExifProfile is { } exif
-            && exif.TryGetValue(ExifTag.UserComment, out var comment)
-            && comment.Value.Text.StartsWith(CacheFormatPrefix, StringComparison.Ordinal))
-            format = comment.Value.Text[CacheFormatPrefix.Length..];
+            && exif.TryGetValue(ExifTag.UserComment, out var comment))
+        {
+            string text = comment.Value.Text;
+            if (text.StartsWith(CacheFormatPrefix, StringComparison.Ordinal))
+                format = text[CacheFormatPrefix.Length..];
+            else if (text.StartsWith(LegacyCacheFormatPrefix, StringComparison.Ordinal))
+                format = text[LegacyCacheFormatPrefix.Length..];
+        }
         Layout layout = Plan(format);
         var rows = IndexRows(layout, frameCount);
         var (width, height) = IndexSize(rows);
@@ -234,7 +250,9 @@ internal static class FilmIndexCover
                     }
                 }
             });
-            photos[index] = frame;
+            // Old full-frame sheets rotated portrait shots clockwise to fit.
+            // Undo that rotation when the user relabels the roll as half-frame.
+            photos[index] = halfFrame && w > h ? Core.Geometry.ApplyOrientation(frame, 3, false, false) : frame;
         }
         return photos;
     }
@@ -274,13 +292,13 @@ internal static class FilmIndexCover
     private static string FilmLabel(RollNotes notes)
     {
         string label = CanisterCatalog.BrandedName(notes.FilmStock, notes.Canister);
-        return label.Length == 0 ? "OpenRevelare" : label;
+        return label.Length == 0 ? ProductIdentity.Name : label;
     }
 
-    private static RollCanisterPreview Canister(RollNotes notes, string rollId, int frameCount, bool mediumFormat)
+    private static RollCanisterPreview Canister(RollNotes notes, string rollId, int frameCount, bool mediumFormat, int? displaySize = null)
     {
         Project.RollCanister canister = notes.Canister ?? FallbackCanister(rollId);
-        var libraryArtwork = canister.UseLibraryImage ? CanisterCatalog.LoadArtwork(CanisterCatalog.Find(canister.LibraryId)) : null;
+        var libraryArtwork = canister.UseLibraryImage ? CanisterCatalog.LoadArtwork(CanisterCatalog.Find(canister.LibraryId), displaySize) : null;
         return new RollCanisterPreview
         {
             Film = FilmLabel(notes), Date = notes.DevDate, Process = notes.DevProcess, Count = frameCount,
@@ -302,6 +320,7 @@ internal static class FilmIndexCover
         {
             using DrawingContext ctx = bitmap.CreateDrawingContext();
             using var transform = ctx.PushTransform(Matrix.CreateScale(scale, scale));
+            using var options = ctx.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.HighQuality });
             draw(ctx, images);
             return bitmap;
         }
@@ -324,12 +343,11 @@ internal static class FilmIndexCover
                    Style: (sample[1] & 1) == 0 ? "black" : "silver");
     }
 
-    private static void DrawRow(DrawingContext ctx, Rect strip, Layout layout, IReadOnlyList<ImageBuffer?> frames,
-                                int start, int count, double leader, string label, List<WriteableBitmap> images,
-                                IReadOnlyList<int>? indices = null, double leaderShoulder = 0,
+    private static void DrawRow(DrawingContext ctx, Rect strip, Layout layout,
+                                int start, int count, double leader, string label, Action<int, Rect> drawFrame,
+                                bool fullIndex, double leaderShoulder = 0,
                                 double leadingFilm = 0, bool squareStart = false)
     {
-        bool fullIndex = indices is null;
         var outline = StripOutline(strip, leader, leaderShoulder, layout.Perforated, squareStart || !fullIndex);
         if (leader > 0)
             outline.Transform = new MatrixTransform(new Matrix(1, 0, 0, -1, 0, strip.Top + strip.Bottom));
@@ -348,9 +366,11 @@ internal static class FilmIndexCover
         for (int i = 0; i < count; i++)
         {
             var slot = new Rect(firstX + i * layout.Advance, strip.Y + layout.Band, layout.FrameW, layout.FrameH);
-            DrawFrame(ctx, frames[start + i], slot, images, rotateToGate: fullIndex);
+            drawFrame(start + i, slot);
         }
-        DrawEdgeText(ctx, strip, layout, start, count, firstX, label, indices);
+        double unit = layout.Perforated ? 1 : layout.FrameH / 56;
+        using (ctx.PushTransform(Matrix.CreateScale(unit, unit) * Matrix.CreateTranslation(firstX, strip.Top)))
+            DrawEdgeText(ctx, layout, start, count, label, unit);
         if (layout.Perforated) DrawSprockets(ctx, strip, layout, leader - leaderShoulder, leadingFilm);
     }
 
@@ -390,22 +410,25 @@ internal static class FilmIndexCover
         return outline;
     }
 
-    private static void DrawFrame(DrawingContext ctx, ImageBuffer? frame, Rect slot, List<WriteableBitmap> images,
-                                  bool rotateToGate)
+    private static void DrawFrame(DrawingContext ctx, ImageBuffer? frame, Rect slot, List<WriteableBitmap> images)
     {
         if (frame is null)
         {
-            if (rotateToGate) ctx.FillRectangle(new SolidColorBrush(Color.FromRgb(29, 27, 23)), slot);
+            ctx.FillRectangle(new SolidColorBrush(Color.FromRgb(29, 27, 23)), slot);
             return;
         }
 
-        if (rotateToGate && frame.Width != frame.Height && (frame.Width < frame.Height) != (slot.Width < slot.Height))
+        if (frame.Width != frame.Height && (frame.Width < frame.Height) != (slot.Width < slot.Height))
             frame = Core.Geometry.ApplyOrientation(frame, 1, false, false);
-        // Keep every edge of the saved crop when it differs from the film gate's aspect ratio.
-        double ratio = Math.Min(slot.Width / frame.Width, slot.Height / frame.Height);
-        double width = frame.Width * ratio, height = frame.Height * ratio;
-        WriteableBitmap image = BitmapConvert.ToBitmap(frame);
-        images.Add(image);  // The render target holds the images until its drawing context closes.
+        var image = BitmapConvert.ToBitmap(frame);
+        images.Add(image);
+        FitPhoto(ctx, image, slot);
+    }
+
+    private static void FitPhoto(DrawingContext ctx, Bitmap image, Rect slot)
+    {
+        double ratio = Math.Min(slot.Width / image.Size.Width, slot.Height / image.Size.Height);
+        double width = image.Size.Width * ratio, height = image.Size.Height * ratio;
         ctx.DrawImage(image, new Rect(slot.Center.X - width / 2, slot.Center.Y - height / 2, width, height));
     }
 
@@ -415,101 +438,13 @@ internal static class FilmIndexCover
         double first = strip.X + leadingFilm + layout.Inset - layout.Gap / 2 + (SprocketPitch - HoleWidth) / 2;
         while (first - SprocketPitch >= strip.X) first -= SprocketPitch;
         if (first < strip.X) first += SprocketPitch;
-        double r = HoleWidth * .28;
+        const double r = .50;
         for (double x = first; x + HoleWidth <= strip.Right + 1e-6; x += SprocketPitch)
         {
             ctx.DrawRectangle(hole, null, new Rect(x, strip.Y + SprocketInset, HoleWidth, HoleHeight), r, r);
             if (x + HoleWidth <= strip.Right - leader + HoleWidth * .75)
                 ctx.DrawRectangle(hole, null, new Rect(x, strip.Bottom - SprocketInset - HoleHeight, HoleWidth, HoleHeight), r, r);
         }
-    }
-
-    private static void DrawEdgeText(DrawingContext ctx, Rect strip, Layout layout, int start, int count,
-                                     double firstX, string label, IReadOnlyList<int>? indices)
-    {
-        var ink = new SolidColorBrush(layout.Perforated ? Color.FromRgb(239, 183, 98) : Color.FromRgb(246, 171, 66));
-        double height = layout.Perforated ? EdgeTextHeight : layout.Band;
-        double size = height * (layout.Perforated ? .76 : .74);
-        int step = layout.FrameW == 18 ? 2 : 1;
-        double labelWidth = Math.Min(StandardWidth, layout.FrameW * step) * (layout.Perforated ? .80 : .94);
-        string stockLabel = layout.Perforated ? label.ToUpperInvariant() : label;
-        var stock = EdgeText(stockLabel, size, ink);
-        if (stock.Width > labelWidth)
-            stock = EdgeText(stockLabel, size * labelWidth / stock.Width, ink);
-        int visibleFrames = indices?.Count ?? count;
-        for (int i = 0; i < visibleFrames; i += step)
-        {
-            int number = (indices?[i] ?? start + i) / step + 1;
-            double x = firstX + i * layout.Advance;
-            double baseline = strip.Bottom - height * .38;
-            ctx.DrawText(stock, new Point(x, strip.Y + height * .38 - stock.Height / 2));
-            var digits = EdgeText(number.ToString(CultureInfo.InvariantCulture), size, ink);
-            if (!layout.Perforated)
-            {
-                ctx.DrawText(digits, new Point(x + layout.FrameW * .03, baseline - digits.Height / 2));
-                continue;
-            }
-
-            double span = layout.Advance * Math.Min(step, visibleFrames - i) - layout.Gap;
-            ctx.DrawText(digits, new Point(x + span - digits.Width - 1, strip.Y + height * .38 - digits.Height / 2));
-            if (span < DxHalfPitch - 1 || !DrawFrameEdge(ctx, ink, x, strip.Bottom, span, number, stockLabel))
-                ctx.DrawText(digits, new Point(x + span * .03, baseline - digits.Height / 2));
-        }
-    }
-
-    // DX edge printing uses one clock and one data track per four sprocket holes.
-    // Measurements reference SpektraLab's published ISO 1007 layout notes.
-    private static bool DrawFrameEdge(DrawingContext ctx, IBrush ink, double x, double bottom, double span, int frame, string label)
-    {
-        string stock = label.Replace("-", "", StringComparison.Ordinal);
-        if (stock.Contains("VISION3", StringComparison.Ordinal) || stock.Contains("CINESTILL", StringComparison.Ordinal) ||
-            stock.Contains("KODACHROME", StringComparison.Ordinal) || stock.Contains("VELVIA", StringComparison.Ordinal) ||
-            stock.Contains("PROVIA", StringComparison.Ordinal) || stock.Contains("TRIX", StringComparison.Ordinal) ||
-            stock.Contains("TMAX", StringComparison.Ordinal) || stock.Contains("ACROS", StringComparison.Ordinal)) return false;
-
-        // Unknown stock leaves the stock field blank in the decorative edge print.
-        int stockCode = stock switch
-        {
-            _ when stock.Contains("PORTRA 400", StringComparison.Ordinal) => 1277,
-            _ when stock.Contains("PORTRA 800", StringComparison.Ordinal) => 1278,
-            _ when stock.Contains("PORTRA 160NC", StringComparison.Ordinal) || stock.Contains("PORTRA 160VC", StringComparison.Ordinal) => 1275,
-            _ when stock.Contains("PORTRA 160", StringComparison.Ordinal) => 1534,
-            _ when stock.Contains("GOLD 200", StringComparison.Ordinal) => 1548,
-            _ when stock.Contains("EKTAR 100", StringComparison.Ordinal) => 1307,
-            _ when stock.Contains("ULTRAMAX 400", StringComparison.Ordinal) => 1313,
-            _ when stock.Contains("FUJIFILM C200", StringComparison.Ordinal) => 1550,
-            _ when stock.Contains("FUJIFILM XTRA 400", StringComparison.Ordinal) => 628,
-            _ => 0,
-        };
-        double length = stockCode == 628 ? 14.1 : 12.7;
-        for (int half = 0; half * DxHalfPitch + 16.6 <= span; half++)
-        {
-            double codeX = x + .95 + half * DxHalfPitch;
-            bool suffix = (half & 1) != 0;
-            int number = frame + half / 2;
-            DrawDxCode(ctx, ink, codeX, bottom, length, stockCode, number, suffix);
-
-            var text = EdgeText(suffix ? $"{number}A" : number.ToString(CultureInfo.InvariantCulture), suffix ? 1.25 : 1.72, ink);
-            double textX = Math.Min(codeX + length + 1.65, x + span - text.Width);
-            if (textX <= codeX + length) continue;
-            ctx.DrawText(text, new Point(textX, bottom - text.Height - (suffix ? .60 : .05)));
-            if (suffix)
-            {
-                double tip = Math.Min(codeX + 18, x + span - .35);
-                double tail = Math.Min(codeX + length + .8, tip - .85);
-                ctx.FillRectangle(ink, new Rect(tail, bottom - .41, tip - tail - .53, .18));
-                var head = new StreamGeometry();
-                using (var arrow = head.Open())
-                {
-                    arrow.BeginFigure(new Point(tip - .65, bottom - .58), true);
-                    arrow.LineTo(new Point(tip, bottom - .32));
-                    arrow.LineTo(new Point(tip - .65, bottom - .06));
-                    arrow.EndFigure(true);
-                }
-                ctx.DrawGeometry(ink, null, head);
-            }
-        }
-        return true;
     }
 
     private static void DrawDxCode(DrawingContext ctx, IBrush ink, double x, double bottom, double width,
@@ -521,7 +456,7 @@ internal static class FilmIndexCover
         const uint clock = 0b11111_01010101010101010101010_111;
         uint data = 0b10101u << 26 | payload << 3 | 0b101u;
         double module = width / DxModules;
-        DrawTrack(clock, bottom - 2.17, 1.31);
+        DrawTrack(clock, bottom - DxBandHeight, 1.31);
         DrawTrack(data, bottom - .87, .87);
 
         void DrawTrack(uint row, double top, double height)
@@ -537,7 +472,4 @@ internal static class FilmIndexCover
         }
     }
 
-    private static FormattedText EdgeText(string text, double size, IBrush ink) =>
-        new(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-            new Typeface(new FontFamily("Courier New, Menlo, PingFang SC, monospace"), weight: FontWeight.Bold), size, ink);
 }

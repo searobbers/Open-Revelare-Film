@@ -238,7 +238,6 @@ public partial class MainViewModel
         OnPropertyChanged(nameof(FinishingTabTitle));
         OnPropertyChanged(nameof(CanEditNegativeChannels));
         OnPropertyChanged(nameof(ColourAdjustmentHint));
-        OnPropertyChanged(nameof(NeutralSampleHint));
         OnPropertyChanged(nameof(HdrLimitHint));
         OnPropertyChanged(nameof(RenderSettingsSummary));
         OnPropertyChanged(nameof(OriginalViewLabel));
@@ -259,7 +258,6 @@ public partial class MainViewModel
         OnPropertyChanged(nameof(AutoFrameBtnText));
         OnPropertyChanged(nameof(CastCardHeader));
         OnPropertyChanged(nameof(CastCardHint));
-        OnPropertyChanged(nameof(GreyCardSpan));
         NotifyCalibrationInfo();
     }
 
@@ -279,9 +277,6 @@ public partial class MainViewModel
     public string ColourAdjustmentHint => IsPositiveFilm
         ? Loc.T("可选调色；翻拍光源请在翻拍校准中采样。")
         : Loc.T("场景白平衡，正片域的线性增益，只管光源的冷暖。片子本身的色偏在 Cineon 标签中标定。");
-    public string NeutralSampleHint => IsPositiveFilm
-        ? Loc.T("采样中性色调整色温与色调，不改变光源校准。")
-        : Loc.T("框选一块本应中性的地方（灰墙、白纸、路面），解出色温 / 色调。只动这两条滑条，不碰 Cineon 两端。");
 
     public string FilmTypeHint => FilmTypeIndex switch
     {
@@ -312,7 +307,7 @@ public partial class MainViewModel
         : Loc.T("自动找出画面中裸露的片基并写入黑端。依次尝试：灯板下的片基峰、边缘裸片基窄带、亮端分位。");
 
     public string DMaxToolTip => _isPositiveFilm
-        ? Loc.T("框选未曝光片边或画格间隙，为观片映射提供黑位参考，保留片基偏色。")
+        ? Loc.T("点击未曝光片边或画格间隙，为观片映射提供黑位参考，保留片基偏色。")
         : Loc.T("每个通道读作白的密度，典型 1.8–2.4。与 D_min 的距离即反差，三通道之差即高光色偏。");
 
     public string DMaxBtnText => _isPositiveFilm ? Loc.T("片基采样") : Loc.T("高光采样");
@@ -337,7 +332,6 @@ public partial class MainViewModel
             : Loc.T("解这一卷的色偏——胶片、扫描与片基留在两端上的偏差。灰卡是测量，智能色偏修正是推测。结果写入白端（D_max）的三个密度，与高光采样互为替代，后执行者生效。");
 
     /// <summary>The grey-card button takes the whole row once Deep-WB is gone from beside it.</summary>
-    public int GreyCardSpan => (_monochrome || _isPositiveFilm) ? 2 : 1;
 
     public string MonochromeHint => _monochrome
         ? Loc.T("三通道折成一路亮度后反相，只用一对端点；白平衡与逐通道端点对银影没有意义，已收起。印片风格仍会叠加它自己的色偏。")
@@ -1295,6 +1289,7 @@ public partial class MainViewModel
         if (!ReferenceEquals(rollBefore, _roll) || appendVersion != _editVersion || !framesBefore.SequenceEqual(Frames)) return;
         BeginStructuralEdit();
         foreach (var frame in added) Frames.Add(frame);
+        ShowCalibrationRegion = true;
 
         ResetUndoAfterStructural();
         StatusText = Loc.F($"已添加 {toAdd.Count} 帧（共 {Frames.Count} 帧）");

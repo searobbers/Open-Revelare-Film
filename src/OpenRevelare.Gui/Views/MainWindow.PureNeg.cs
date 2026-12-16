@@ -252,7 +252,8 @@ public partial class MainWindow
         bool installed = PureNegComponent.IsInstalled;
         bool open = DustToolbar.IsVisible;
         UpdateNoticeStripPlacement();
-        ViewNegBtn.IsVisible = PreviewOrientationTools.IsVisible = !open;
+        ViewNegBtn.IsVisible = !open;
+        PreviewOrientationTools.IsVisible = !open;
         DustToolRail.IsVisible = open;
         RenderSummaryButton.IsVisible = ExportButton.IsVisible = ExportMoreButton.IsVisible = !open;
         DustAddBtn.IsEnabled = DustEraseBtn.IsEnabled = idle;
@@ -270,7 +271,6 @@ public partial class MainWindow
         DustClearActions.IsEnabled = idle;
         DustDetectEntry.IsEnabled = idle && !_installingPureNeg && Vm?.HasLongTask != true && Vm?.IsBusy != true && PureNegComponent.IsSupported;
         DustDetectBtn.IsEnabled = installed;
-        PureNegSyncButton.IsEnabled = installed && _pureNegJobs.Count == 0 && Vm?.Frames.Count > 1;
         PureNegDownloadButton.IsVisible = !installed;
         ToolTip.SetTip(DustDetectBtn, !PureNegComponent.IsSupported
             ? Loc.T("当前平台没有可用的自动除尘组件。")
@@ -329,21 +329,24 @@ public partial class MainWindow
     }
 
     private void OnPureNegReviewClick(object? sender, RoutedEventArgs e)
-        => QueuePureNeg(wholeRoll: false);
+        => QueuePureNeg();
 
-    private void OnPureNegSyncClick(object? sender, RoutedEventArgs e)
-        => QueuePureNeg(wholeRoll: true);
+    private bool CanQueuePureNegBatch => _dustReviewOperation is null && !_installingPureNeg &&
+        PureNegComponent.IsSupported && PureNegComponent.IsInstalled && _pureNegJobs.Count == 0;
 
-    private async void QueuePureNeg(bool wholeRoll)
+    private string[] PureNegCategories() => new[] {
+        DetectDustKind.IsChecked == true ? "dust" : "",
+        DetectFiberKind.IsChecked == true ? "fibers" : "",
+        DetectScratchKind.IsChecked == true ? "scratches" : "",
+    }.Where(value => value.Length != 0).ToArray();
+
+    private async void QueuePureNeg(IReadOnlyList<RollFrame>? batch = null)
     {
         if (_dustReviewOperation is not null || !PureNegComponent.IsSupported || !PureNegComponent.IsInstalled ||
             Vm is not { CurrentFrame: { } frame, HasLongTask: false, IsBusy: false } vm || _pureNegJobs.ContainsKey(frame)) return;
-        if (wholeRoll && (_pureNegJobs.Count != 0 || vm.Frames.Count < 2)) return;
-        string[] categories = new[] {
-            DetectDustKind.IsChecked == true ? "dust" : "",
-            DetectFiberKind.IsChecked == true ? "fibers" : "",
-            DetectScratchKind.IsChecked == true ? "scratches" : "",
-        }.Where(value => value.Length != 0).ToArray();
+        bool wholeRoll = batch is not null;
+        if (wholeRoll && (!CanQueuePureNegBatch || batch!.Count == 0)) return;
+        string[] categories = PureNegCategories();
         if (categories.Length == 0)
         {
             DustReviewStatus.Text = Loc.T("请选择至少一种检测类型。");
@@ -359,7 +362,7 @@ public partial class MainWindow
         if (_mode != SampleMode.None) ExitMode();
         EnterDustPositiveView();
         vm.CapturePureNegRollEdits();
-        RollFrame[] targets = wholeRoll ? vm.Frames.ToArray() : [frame];
+        IReadOnlyList<RollFrame> targets = batch ?? [frame];
         var jobs = new List<PureNegJob>();
         var roll = vm.CurrentRoll;
         string? preparationFailure = null;
@@ -388,7 +391,7 @@ public partial class MainWindow
         await Task.WhenAll(jobs.Select(job => job.Completion));
         if (!_closePending && ReferenceEquals(Vm, vm) && ReferenceEquals(roll, vm.CurrentRoll))
         {
-            string summary = Loc.F($"整卷 PURE Neg 除尘完成 {jobs.Count(job => job.Succeeded)}/{targets.Length} 帧");
+            string summary = Loc.F($"PURE Neg 除尘完成 {jobs.Count(job => job.Succeeded)}/{targets.Count} 帧");
             string? failure = jobs.LastOrDefault(job => job.Failure is not null)?.Failure ?? preparationFailure;
             vm.StatusText = failure is null ? summary : summary + " · " + failure;
         }

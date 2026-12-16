@@ -46,38 +46,39 @@ public partial class MainWindow
     private void SetUpNativeMenu()
     {
         if (!OperatingSystem.IsMacOS()) return;
-        // DataContextChanged 理论上可以再响（见构造函数里那条注释）。真响了就只重建菜单，
-        // 不能把 Loc.Changed 再订一遍——那会让每次切语言都重建成倍的次数。
-        if (_nativeMenuReady) { RebuildNativeMenu(); return; }
-        _nativeMenuReady = true;
-
-        // 窗口内的菜单条让位：mac 上它和顶端系统菜单栏是同一份东西，留着就是画两遍。
-        // 只藏 Menu 自己，不藏那圈 Border——标题和右侧的撤销/重做按钮还在里面。
         WindowMenu.IsVisible = false;
+        // Avalonia.Native retains the exported root. Replacing it throws when Cocoa
+        // updates the menu. Localize headers in place and only rebuild on VM changes.
+        if (!_nativeMenuReady)
+        {
+            NativeMenu.SetMenu(Application.Current!, BuildAppMenu());
+            NativeMenu.SetMenu(this, BuildWindowMenu());
+            _nativeMenuReady = true;
+            return;
+        }
 
-        RebuildNativeMenu();
-
-        // 语言一变，整棵树重建：NativeMenuItem.Header 是普通字符串，不像 XAML 那边的
-        // {i18n:T} 会自己重取。重建比逐项改省事，也不会漏。
-        Loc.Changed += RebuildNativeMenu;
+        var menu = NativeMenu.GetMenu(this)!;
+        var updated = BuildWindowMenu();
+        menu.Items.Clear();
+        foreach (var item in updated.Items.ToArray())
+        {
+            updated.Items.Remove(item);
+            menu.Items.Add(item);
+        }
     }
 
-    /// <summary>配对的退订，由 <c>OnClosing</c> 调用。</summary>
-    private void TearDownNativeMenu()
+    private static NativeMenuItem LocalizedItem(string key)
     {
-        if (!_nativeMenuReady) return;
-        Loc.Changed -= RebuildNativeMenu;
-        _nativeMenuReady = false;
+        var item = new NativeMenuItem();
+        item.Bind(NativeMenuItem.HeaderProperty, new Binding(nameof(Markup.LocEntry.Value))
+        {
+            Source = new Markup.LocEntry(key),
+            Mode = BindingMode.OneWay,
+        });
+        return item;
     }
 
-    private void RebuildNativeMenu()
-    {
-        if (!OperatingSystem.IsMacOS()) return;
-        NativeMenu.SetMenu(Application.Current!, BuildAppMenu());
-        NativeMenu.SetMenu(this, BuildWindowMenu());
-    }
-
-    // ── 应用菜单（粗体 OpenRevelare 那栏）────────────────────────────────────────
+    // ── 应用菜单（粗体 Open-Revelare-Film 那栏）────────────────────────────────────────
     //
     // mac 的约定：关于 / 偏好设置 归这里，不归 帮助 / 设置。⌘, 是系统级习惯，
     // 每个 mac 应用的偏好设置都在这个位置、这个键上。
@@ -85,10 +86,10 @@ public partial class MainWindow
     {
         Items =
         {
-            Item(Loc.T("关于 OpenRevelare"), OnAboutClick),
+            Item("关于 Open-Revelare-Film", OnAboutClick),
             new NativeMenuItemSeparator(),
-            Item(Loc.T("偏好设置…"), OnPreferencesClick, gesture: "OemComma"),
-            Item(Loc.T("设备校准…"), OnDeviceCalibrationClick),
+            Item("偏好设置…", OnPreferencesClick, gesture: "OemComma"),
+            Item("设备校准…", OnDeviceCalibrationClick),
         },
     };
 
@@ -104,25 +105,25 @@ public partial class MainWindow
         {
             Items =
             {
-                Item(Loc.T("新建卷…"), OnOpenClick, gesture: "N"),
-                Bind(Item(Loc.T("添加图像到当前卷…"), OnAddImagesClick, gesture: "O"), nameof(Vm.HasImage)),
+                Item("新建卷…", OnOpenClick, gesture: "N"),
+                Bind(Item("添加图像到当前卷…", OnAddImagesClick, gesture: "O"), nameof(Vm.HasImage)),
                 new NativeMenuItemSeparator(),
                 RecentRollsNativeItem(),
-                Item(Loc.T("打开工程…"), OnOpenProjectClick),
-                Sub(Loc.T("工程管理"), new NativeMenu
+                Item("打开工程…", OnOpenProjectClick),
+                Sub("工程管理", new NativeMenu
                 {
                     Items =
                     {
-                        Bind(Item(Loc.T("另存工程副本…"), OnSaveProjectClick), nameof(Vm.HasImage)),
-                        Item(Loc.T("扫描文件夹加入目录…"), OnScanFolderClick),
-                        Bind(Item(Loc.T("查看工程依赖…"), OnProjectDependenciesClick), nameof(Vm.CanInspectProjectDependencies)),
-                        Bind(Item(Loc.T("归档工程与原片…"), OnArchiveProjectClick), nameof(Vm.CanInspectProjectDependencies)),
+                        Bind(Item("另存工程副本…", OnSaveProjectClick), nameof(Vm.HasImage)),
+                        Item("扫描文件夹加入目录…", OnScanFolderClick),
+                        Bind(Item("查看工程依赖…", OnProjectDependenciesClick), nameof(Vm.CanInspectProjectDependencies)),
+                        Bind(Item("归档工程与原片…", OnArchiveProjectClick), nameof(Vm.CanInspectProjectDependencies)),
                     },
                 }),
                 new NativeMenuItemSeparator(),
-                Bind(Item(Loc.T("导出当前帧…"), OnExportClick, gesture: "E"), nameof(Vm.HasImage)),
-                Bind(Item(Loc.T("导出整卷…"), OnExportRollClick), nameof(Vm.HasImage)),
-                Bind(Item(Loc.T("导出印样…"), OnContactSheetClick), nameof(Vm.HasImage)),
+                Bind(Item("导出当前帧…", OnExportClick, gesture: "E"), nameof(Vm.HasImage)),
+                Bind(Item("导出整卷…", OnExportRollClick), nameof(Vm.HasImage)),
+                Bind(Item("导出印样…", OnContactSheetClick), nameof(Vm.HasImage)),
             },
         };
 
@@ -130,10 +131,9 @@ public partial class MainWindow
         {
             Items =
             {
-                Item(Loc.T("复制底片校准"), OnCopyCalClick),
-                Bind(Item(Loc.T("粘贴底片校准到本帧"), OnPasteCalToCurrentClick), nameof(Vm.HasCalClipboard)),
-                Bind(Item(Loc.T("应用底片校准到勾选帧"), OnPasteCalClick), nameof(Vm.HasCalClipboard)),
-                Item(Loc.T("应用底片校准到整卷"), OnApplyCalToRollClick),
+                Item("复制底片校准", OnCopyCalClick),
+                Bind(Item("粘贴底片校准到本帧", OnPasteCalToCurrentClick), nameof(Vm.HasCalClipboard)),
+                Bind(Item("应用底片校准到勾选帧", OnPasteCalClick), nameof(Vm.HasCalClipboard)),
             },
         };
 
@@ -141,19 +141,9 @@ public partial class MainWindow
         {
             Items =
             {
-                Item(Loc.T("复制成片调整"), OnCopySceneClick),
-                Bind(Item(Loc.T("粘贴成片调整到本帧"), OnPasteSceneToCurrentClick), nameof(Vm.HasSceneClipboard)),
-                Bind(Item(Loc.T("应用成片调整到勾选帧"), OnPasteSceneClick), nameof(Vm.HasSceneClipboard)),
-                Item(Loc.T("应用成片调整到整卷"), OnApplySceneToRollClick),
-            },
-        };
-
-        var composition = new NativeMenu
-        {
-            Items =
-            {
-                Bind(Item(Loc.T("同步旋转 / 翻转 / 拉直"), OnApplyGeometryClick), nameof(Vm.HasImage)),
-                Bind(Item(Loc.T("同步裁切"), OnApplyCropClick), nameof(Vm.HasImage)),
+                Item("复制成片调整", OnCopySceneClick),
+                Bind(Item("粘贴成片调整到本帧", OnPasteSceneToCurrentClick), nameof(Vm.HasSceneClipboard)),
+                Bind(Item("应用成片调整到勾选帧", OnPasteSceneClick), nameof(Vm.HasSceneClipboard)),
             },
         };
 
@@ -161,19 +151,16 @@ public partial class MainWindow
         {
             Items =
             {
-                Bind(Item(Loc.T("撤销"), OnUndoClick, gesture: "Z"), nameof(Vm.CanUndo)),
-                Bind(Item(Loc.T("重做"), OnRedoClick, gesture: "Y"), nameof(Vm.CanRedo)),
+                Bind(Item("撤销", OnUndoClick, gesture: "Z"), nameof(Vm.CanUndo)),
+                Bind(Item("重做", OnRedoClick, gesture: "Y"), nameof(Vm.CanRedo)),
                 new NativeMenuItemSeparator(),
-                Bind(Item(Loc.T("重置本帧成片调整"), OnResetClick), nameof(Vm.HasImage)),
+                Bind(Item("重置本帧成片调整", OnResetClick), nameof(Vm.HasImage)),
                 new NativeMenuItemSeparator(),
-                Bind(Item(Loc.T("复制（按当前面板）"), OnCopyActiveClick, gesture: "C"), nameof(Vm.HasImage)),
-                Bind(Item(Loc.T("粘贴到本帧（按当前面板）"), OnPasteActiveClick, gesture: "V"), nameof(Vm.HasImage)),
+                Bind(Item("复制（按当前面板）", OnCopyActiveClick, gesture: "C"), nameof(Vm.HasImage)),
+                Bind(Item("粘贴到本帧（按当前面板）", OnPasteActiveClick, gesture: "V"), nameof(Vm.HasImage)),
                 new NativeMenuItemSeparator(),
-                Bind(Sub(Loc.T("底片校准"), cal), nameof(Vm.HasImage)),
-                Bind(Sub(Loc.T("成片调整"), scene), nameof(Vm.HasImage)),
-                Bind(Sub(Loc.T("构图"), composition), nameof(Vm.HasImage)),
-                new NativeMenuItemSeparator(),
-                Bind(Item(Loc.T("选择色彩同步项…"), OnSyncOptionsClick), nameof(Vm.HasImage)),
+                Bind(Sub("底片校准", cal), nameof(Vm.HasImage)),
+                Bind(Sub("成片调整", scene), nameof(Vm.HasImage)),
             },
         };
 
@@ -181,18 +168,18 @@ public partial class MainWindow
         {
             Items =
             {
-                Item(Loc.T("图库（卷墙）"), OnLibraryModeClick, gesture: "G", bare: true),
-                Bind(Item(Loc.T("修片"), OnDevelopModeClick, gesture: "D", bare: true), nameof(Vm.HasImage)),
+                Item("图库（卷墙）", OnLibraryModeClick, gesture: "G", bare: true),
+                Bind(Item("修片", OnDevelopModeClick, gesture: "D", bare: true), nameof(Vm.HasImage)),
                 new NativeMenuItemSeparator(),
-                Bind(Item(Loc.T("查看负片"), OnMenuViewNegClick, gesture: "N", bare: true), nameof(Vm.HasImage)),
+                Bind(Item("查看负片", OnMenuViewNegClick, gesture: "N", bare: true), nameof(Vm.HasImage)),
                 new NativeMenuItemSeparator(),
-                Bind(Item(Loc.T("适合窗口"), OnFitClick, gesture: "F", bare: true), nameof(Vm.HasImage)),
-                Bind(Item(Loc.T("实际像素 100%"), OnActualSizeClick, gesture: "D1"), nameof(Vm.HasImage)),
+                Bind(Item("适合窗口", OnFitClick, gesture: "F", bare: true), nameof(Vm.HasImage)),
+                Bind(Item("实际像素 100%", OnActualSizeClick, gesture: "D1"), nameof(Vm.HasImage)),
                 new NativeMenuItemSeparator(),
                 SprocketNativeItem(),
                 new NativeMenuItemSeparator(),
-                Sub(Loc.T("预览背景色"), ViewerBgNativeMenu()),
-                Item(Loc.T("切换浅色/深色主题"), OnToggleThemeClick, gesture: "Shift+T"),
+                Sub("预览背景色", ViewerBgNativeMenu()),
+                Item("切换浅色/深色主题", OnToggleThemeClick, gesture: "Shift+T"),
             },
         };
 
@@ -200,23 +187,23 @@ public partial class MainWindow
         {
             Items =
             {
-                Item(Loc.T("操作指引 / 技术原理…"), OnDocsClick),
-                Item(Loc.T("快捷键…"), OnHelpClick),
-                Sub(Loc.T("资源与文件夹"), new NativeMenu
+                Item("操作指引 / 技术原理…", OnDocsClick),
+                Item("快捷键…", OnHelpClick),
+                Sub("资源与文件夹", new NativeMenu
                 {
                     Items =
                     {
-                        Item(Loc.T("打开 LUT 文件夹"), OnOpenLutFolderClick),
+                        Item("打开 LUT 文件夹", OnOpenLutFolderClick),
                     },
                 }),
                 new NativeMenuItemSeparator(),
-                Item(Loc.T("检查更新…"), OnCheckUpdateClick),
-                Sub(Loc.T("诊断"), new NativeMenu
+                Item("检查更新…", OnCheckUpdateClick),
+                Sub("诊断", new NativeMenu
                 {
                     Items =
                     {
-                        Item(Loc.T("查看诊断…"), OnFrameReportClick),
-                        Item(Loc.T("复制诊断"), OnCopyColorDiagnosticsClick),
+                        Item("查看诊断…", OnFrameReportClick),
+                        Item("复制诊断", OnCopyColorDiagnosticsClick),
                     },
                 }),
             },
@@ -226,10 +213,10 @@ public partial class MainWindow
         {
             Items =
             {
-                Sub(Loc.T("文件"), file),
-                Sub(Loc.T("编辑"), edit),
-                Sub(Loc.T("视图"), view),
-                Sub(Loc.T("帮助"), help),
+                Sub("文件", file),
+                Sub("编辑", edit),
+                Sub("视图", view),
+                Sub("帮助", help),
             },
         };
     }
@@ -244,7 +231,7 @@ public partial class MainWindow
     private NativeMenuItem RecentRollsNativeItem()
     {
         var menu = new NativeMenu();
-        NativeMenuItem head = Sub(Loc.T("最近的卷"), menu);
+        NativeMenuItem head = Sub("最近的卷", menu);
 
         menu.Opening += (_, _) =>
         {
@@ -279,11 +266,8 @@ public partial class MainWindow
     /// <summary>齿孔遮罩：勾选状态双向跟 VM 走，和窗口内那条 CheckBox 项是同一个属性。</summary>
     private NativeMenuItem SprocketNativeItem()
     {
-        var item = new NativeMenuItem
-        {
-            Header = Loc.T("显示齿孔遮罩"),
-            ToggleType = NativeMenuItemToggleType.CheckBox,
-        };
+        var item = LocalizedItem("显示齿孔遮罩");
+        item.ToggleType = NativeMenuItemToggleType.CheckBox;
         item.Bind(NativeMenuItem.IsCheckedProperty,
             new Binding(nameof(Vm.ShowSprocketMask)) { Source = Vm, Mode = BindingMode.TwoWay });
         return Bind(item, nameof(Vm.HasImage));
@@ -300,11 +284,8 @@ public partial class MainWindow
 
         foreach ((string label, string hex) in ViewerBackgrounds)
         {
-            var item = new NativeMenuItem
-            {
-                Header = Loc.T(label),
-                ToggleType = NativeMenuItemToggleType.Radio,
-            };
+            var item = LocalizedItem(label);
+            item.ToggleType = NativeMenuItemToggleType.Radio;
             item.Click += (_, _) =>
             {
                 Settings.Current.ViewerBackground = hex;
@@ -344,12 +325,9 @@ public partial class MainWindow
     private static NativeMenuItem Item(
         string header, EventHandler click, string? gesture = null, bool bare = false)
     {
-        var item = new NativeMenuItem
-        {
-            Header = header,
-            Gesture = gesture is null ? null
-                : KeyGesture.Parse(bare ? gesture : $"{Markup.AccelExtension.ModifierName}+{gesture}"),
-        };
+        var item = LocalizedItem(header);
+        if (gesture is not null)
+            item.Gesture = KeyGesture.Parse(bare ? gesture : $"{Markup.AccelExtension.ModifierName}+{gesture}");
         item.Click += click;
         return item;
     }
@@ -368,7 +346,11 @@ public partial class MainWindow
 
     /// <summary>带子菜单的一项。</summary>
     private static NativeMenuItem Sub(string header, NativeMenu menu)
-        => new() { Header = header, Menu = menu };
+    {
+        var item = LocalizedItem(header);
+        item.Menu = menu;
+        return item;
+    }
 
     /// <summary>
     /// 把 <c>IsEnabled</c> 绑到 VM 的一个 bool 属性上——效果同 XAML 里的

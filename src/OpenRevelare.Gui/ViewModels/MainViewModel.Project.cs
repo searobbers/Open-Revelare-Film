@@ -397,6 +397,7 @@ public partial class MainViewModel
         SetTiffInputAssumption(incomingTiffInputAssumption);
         _captureWorkflow = data.Meta.CaptureWorkflow;
         RestoreCalibrationRegion(ReadCalibrationRegion(data), data.Meta.AutoCalibrationRegionPercent);
+        ShowCalibrationRegion = HasCalibrationRegion || !data.Frames.Any(f => f.Params.CropRect.HasValue);
         RestoreSplitCalibrationRegions(data);
         // 旧模型的工程载入后画面会变——面板顶部据此提示重跑标定。
         _legacyCalibration = data.NeedsRecalibration;
@@ -479,8 +480,13 @@ public partial class MainViewModel
                 if (data.Meta.CalibrationRegion is null) fp.CalibrationRegion = null;
                 fp.DecoupleMatrix = dm; fp.DecoupleMode = DecoupleMode.Linear; fp.DecoupleChromaMatrix = cm;
                 fp.LccFlatField = incomingLccEnabled ? lcc : null;
-                Frames.Add(new RollFrame(pf.SourcePath, pf.IsVirtual)
-                    { Params = fp, SourceFingerprint = pf.SourceFingerprint });
+                var frame = new RollFrame(pf.SourcePath, pf.IsVirtual)
+                {
+                    Params = fp, SourceFingerprint = pf.SourceFingerprint,
+                    InitialSprocketThreshold = fp.SprocketThreshold ?? .9, AutomaticallySplit = pf.AutoSplit,
+                };
+                if (pf.AutoCalibrated) frame.RememberAutoDensity();
+                Frames.Add(frame);
             }
             CurrentFrame = null;   // so the assignment below is a real change, not a no-op
         }
@@ -655,25 +661,11 @@ public partial class MainViewModel
         IsBusy = false;
 
         _configLoad = true;
-        try { await LoadRollAsync(cfg.Paths, cfg.IsPositiveFilm, cfg.Monochrome); }
+        try { await LoadRollCoreAsync(cfg.Paths, cfg.IsPositiveFilm, cfg.Monochrome, cfg.Notes); }
         finally { _configLoad = false; }
 
         // Detection is not repeated here: LoadRollAsync above owns it for every entry point, and
         // SetTiffInputAssumption ran before the load, so it has already seen this roll's choice.
-
-        // After the load, not before: a new roll resets its notes, which would wipe whatever the
-        // import dialog just collected. Blank fields are left alone rather than written through,
-        // so an untouched dialog cannot clear anything the roll already had.
-        if (cfg.Notes.CameraBody is { Length: > 0 } camera) Notes.CameraBody = camera;
-        if (cfg.Notes.FilmStock is { Length: > 0 } film) Notes.FilmStock = film;
-        if (cfg.Notes.FilmIso is { Length: > 0 } iso) Notes.FilmIso = iso;
-        if (cfg.Notes.RollNumber is { Length: > 0 } rollNumber) Notes.RollNumber = rollNumber;
-        if (cfg.Notes.DevLab is { Length: > 0 } lab) Notes.DevLab = lab;
-        if (cfg.Notes.DevProcess is { Length: > 0 } process) Notes.DevProcess = process;
-        if (cfg.Notes.DevDate is { Length: > 0 } date) Notes.DevDate = date;
-        if (cfg.Notes.Location is { Length: > 0 } location) Notes.Location = location;
-        if (cfg.Notes.RollNote is { Length: > 0 } note) Notes.RollNote = note;
-        if (cfg.Notes.Format is { Length: > 0 } format) Notes.Format = format;
 
         // Bake into every frame's stored params so export / thumbnails carry them.
         foreach (RollFrame f in Frames)
@@ -880,7 +872,10 @@ public partial class MainViewModel
     }
 
     /// <summary>Open a roll: build a frame per file, show the first, decode thumbnails in the background.</summary>
-    public async Task LoadRollAsync(IReadOnlyList<string> paths, bool isPositiveFilm = false, bool monochrome = false)
+    public Task LoadRollAsync(IReadOnlyList<string> paths, bool isPositiveFilm = false, bool monochrome = false)
+        => LoadRollCoreAsync(paths, isPositiveFilm, monochrome, null);
+
+    private async Task LoadRollCoreAsync(IReadOnlyList<string> paths, bool isPositiveFilm, bool monochrome, RollNotes? importNotes)
     {
         if (paths.Count == 0) return;
         // Config imports flush before their potentially-failing preparation, while the outgoing
@@ -902,6 +897,7 @@ public partial class MainViewModel
         if (!_configLoad) SetTiffInputAssumption(TiffInputAssumption.Unspecified);
         Notes.Reset();            // notes are per-roll; a new roll starts blank
         RestoreCalibrationRegion(null);
+        ShowCalibrationRegion = true;
         _thumbCts?.Cancel();
         _warmCts?.Cancel();
         CancelRollAnalysis();
@@ -976,6 +972,15 @@ public partial class MainViewModel
         // I5 forbids. OpenProjectAsync never comes through here: an existing roll keeps its own.
         double newRollPeak = DefaultHdrPeakNitsForNewRoll();
         foreach (RollFrame f in Frames) f.Params.HdrPeakNits = newRollPeak;
+        if (importNotes is { } notes)
+        {
+            Notes.CameraBody = notes.CameraBody; Notes.FilmStock = notes.FilmStock;
+            Notes.FilmIso = notes.FilmIso; Notes.RollNumber = notes.RollNumber;
+            Notes.DevLab = notes.DevLab; Notes.DevProcess = notes.DevProcess;
+            Notes.DevDate = notes.DevDate; Notes.Location = notes.Location;
+            Notes.RollNote = notes.RollNote; Notes.Format = notes.Format;
+            Notes.Canister = notes.Canister;
+        }
         RefreshSplitPaths();        // before the first switch, which consults it
         LoadingImportedPreview = true;
         CurrentFrame = Frames[0];   // triggers SwitchFrameAsync (decode + render)
@@ -1210,6 +1215,7 @@ public partial class MainViewModel
         _frameCalibrationRegion = p.CalibrationRegion;
         OnPropertyChanged(nameof(VisibleCalibrationRegion));
         OnPropertyChanged(nameof(CanSyncReferenceCrop));
+        OnPropertyChanged(nameof(CurrentCrop));
         _splitCell = p.SplitCell;
         if (!_calibrationDiagnosticsRollWide)
         {

@@ -9,11 +9,12 @@
 ;
 ; 编译：ISCC.exe open-revelare.iss（先跑 README「从源码构建」里的 dotnet publish）
 
-#define MyAppName "OpenRevelare"
-#define MyAppVersion "1.11.4"
+#define MyAppName "Open-Revelare-Film"
+#define MyAppVersion "1.1.0"
 #define MyAppPublisher "Toshihiko-Lin"
-#define MyAppURL "https://github.com/Toshihiko-Lin/Open-Revelare"
-#define MyAppExeName "OpenRevelare.exe"
+#define MyAppURL "https://github.com/searobbers/Open-Revelare-Film"
+#define MyAppExeName "Open-Revelare-Film.exe"
+#define MyAppHost "OpenRevelare.exe"
 #define MyAppSourceDir "publish\win-x64"
 
 ; 版本号有两处（csproj 的 <Version> 和上面这行），编译期核对，防止只改了一处。
@@ -21,7 +22,7 @@
 ; exe 的文件版本只有数字，预发布后缀（1.7.0-beta）比对前要先去掉。
 #define Dash Pos("-", MyAppVersion)
 #define MyAppNumericVersion Dash > 0 ? Copy(MyAppVersion, 1, Dash - 1) : MyAppVersion
-#define ExeVersion GetVersionNumbersString(MyAppSourceDir + "\" + MyAppExeName)
+#define ExeVersion GetVersionNumbersString(MyAppSourceDir + "\" + MyAppHost)
 ; 三段版本在 PE 中补零（1.8.5 -> 1.8.5.0），四段修复版本已完整，不能再追加 .0。
 #if (ExeVersion != MyAppNumericVersion) && (ExeVersion != MyAppNumericVersion + ".0")
   ; ISPP 的 #error 不做宏展开，所以这里只能写死一句话，不带具体版本号。
@@ -41,7 +42,7 @@ DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 AllowNoIcons=yes
 OutputDir=installer
-OutputBaseFilename=OpenRevelare-{#MyAppVersion}-setup
+OutputBaseFilename={#MyAppName}-{#MyAppVersion}-setup
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
@@ -82,9 +83,10 @@ Type: files; Name: "{app}\luts\Rec709 Kodak 2383 D65.cube"
 Type: files; Name: "{app}\luts\Rec709 Fujifilm 3513DI D65.cube"
 
 [Files]
+Source: "{#MyAppSourceDir}\{#MyAppHost}"; DestDir: "{app}"; DestName: "{#MyAppExeName}"; Flags: ignoreversion
 ; publish 目录整搬。排除调试符号与 onnxruntime 的导入库（链接期产物，运行时用不到）。
 Source: "{#MyAppSourceDir}\*"; DestDir: "{app}"; \
-    Excludes: "*.pdb,*.lib,createdump.exe"; \
+    Excludes: "*.pdb,*.lib,createdump.exe,{#MyAppHost}"; \
     Flags: ignoreversion recursesubdirs createallsubdirs
 ; 许可文本。GPL-3.0 要求随二进制给出许可，LibRaw 的 LGPL-2.1 要求给出第三方声明
 ; —— 两者都不是可选项。

@@ -66,8 +66,8 @@ public static class LinearDng
             Entry.Shorts(258, 8, 8, 8),                            // BitsPerSample
             Entry.Short(259, 1),                                   // Compression: none
             Entry.Short(262, 2),                                   // PhotometricInterpretation: RGB
-            Entry.Ascii(271, "OpenRevelare"),                      // Make
-            Entry.Ascii(272, cameraModel ?? $"OpenRevelare {space.Name}"),   // Model
+            Entry.Ascii(271, ProductIdentity.Name),                      // Make
+            Entry.Ascii(272, cameraModel ?? $"{ProductIdentity.Name} {space.Name}"),   // Model
             Entry.Placeholder(273, EntryType.Long, 1),             // StripOffsets — patched below
             Entry.Short(277, 3),                                   // SamplesPerPixel
             Entry.Long(278, (uint)thumbSource.Height),             // RowsPerStrip: one strip
@@ -76,7 +76,7 @@ public static class LinearDng
             Entry.Placeholder(330, EntryType.Long, 1),             // SubIFDs — patched below
             Entry.Bytes(50706, 1, 4, 0, 0),                        // DNGVersion 1.4.0.0
             Entry.Bytes(50707, 1, 1, 0, 0),                        // DNGBackwardVersion 1.1.0.0
-            Entry.Ascii(50708, cameraModel ?? $"OpenRevelare {space.Name}"),  // UniqueCameraModel
+            Entry.Ascii(50708, cameraModel ?? $"{ProductIdentity.Name} {space.Name}"),  // UniqueCameraModel
             Entry.Rationals(50728, 1d, 1d, 1d),                    // AsShotNeutral: already balanced
             Entry.SignedRationals(50721, ColorMatrixD50(space)),   // ColorMatrix1
             Entry.Short(50778, 23),                                // CalibrationIlluminant1: D50

@@ -1,4 +1,5 @@
 using OpenRevelare.Core;
+using OpenRevelare.Gui.Models;
 using OpenRevelare.Gui.Services;
 using OpenRevelare.Gui.ViewModels;
 using Xunit;
@@ -7,6 +8,131 @@ namespace OpenRevelare.Tests;
 
 public sealed class FrameAutoBatchTests
 {
+    [Fact]
+    public void Sync_defaults_follow_the_live_frame_and_do_not_duplicate_automatic_commands()
+    {
+        var frame = new RollFrame("frame.tif");
+        var p = frame.Params;
+        Assert.Equal(FrameSyncFields.None, FrameSyncDefaults.For(frame, p, false));
+        p.ExposureEv = 1;
+        p.DMaxPerChannel = [1, 1, 1];
+        Assert.Equal(FrameSyncFields.Exposure | FrameSyncFields.DMax, FrameSyncDefaults.For(frame, p, false));
+        frame.RememberAutoDensity();
+        Assert.Equal(FrameSyncFields.Exposure | FrameSyncFields.AutoCalibrate, FrameSyncDefaults.For(frame, p, false));
+        p.DMinPerChannel = [.1, .1, .1];
+        p.FlipH = true;
+        p.CropRect = (.1, .1, .8, .8);
+        Assert.Equal(FrameSyncFields.Exposure | FrameSyncFields.FilmBase | FrameSyncFields.Orientation |
+            FrameSyncFields.Crop, FrameSyncDefaults.For(frame, p, false));
+
+        var split = new RollFrame("scan.tif");
+        var cell = split.Params;
+        cell.ManualSplit = new ManualSplitLayout(Guid.NewGuid(), [], [.5], []);
+        cell.ManualSplitParentId = cell.ManualSplit.Id;
+        cell.SplitCell = cell.CropRect = (0, 0, .5, 1);
+        Assert.Equal(FrameSyncFields.Split, FrameSyncDefaults.For(split, cell, false));
+        split.AutomaticallySplit = true;
+        cell.CropRect = (.05, 0, .4, 1);
+        Assert.Equal(FrameSyncFields.AutoSplit | FrameSyncFields.Crop, FrameSyncDefaults.For(split, cell, false));
+    }
+
+    [Fact]
+    public async Task Combined_sync_honors_target_selection_density_locks_and_undo()
+    {
+        string folder = Path.Combine(TestDataIsolation.Root, "combined-sync-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        string project = Path.Combine(folder, "source.ncproj");
+        var frames = new List<Project.Frame>();
+        for (int i = 0; i < 4; i++)
+        {
+            string path = Path.Combine(folder, $"scan{i}.tif");
+            TiffIO.ExportTiff16(Negative(i), path);
+            frames.Add(new() { SourcePath = path, Params = new()
+            {
+                ExposureEv = i == 0 ? 1.5 : 0,
+                DMinPerChannel = i == 0 ? [.21, .34, .48] : [.12, .12, .12],
+                DMaxPerChannel = [1.5, 1.6, 1.7],
+                DensitySyncLocked = i == 1,
+                FlipH = i == 0,
+                CropRect = (.1, .1, .5, .8),
+            } });
+        }
+        Project.Save(project, new() { Meta = new() { InputType = "tiff", TiffIsLinear = true }, Frames = frames });
+        using var vm = new MainViewModel();
+        await vm.OpenProjectAsync(project);
+        vm.EnterDevelop();
+        await WaitForFrame(vm);
+        var source = vm.Frames[0];
+        var locked = vm.Frames[1];
+        var target = vm.Frames[2];
+        var untouched = vm.Frames[3];
+        locked.IsSelected = target.IsSelected = true;
+        var request = vm.SnapshotFrameSync()!.Value;
+        Assert.Equal(new[] { locked, target }, request.Targets);
+
+        Assert.NotNull(vm.ApplyFrameSync(source, request.Targets,
+            FrameSyncFields.DMin | FrameSyncFields.Exposure | FrameSyncFields.Orientation));
+        Assert.Equal(.12, locked.Params.DMinPerChannel[0]);
+        Assert.Equal(.21, target.Params.DMinPerChannel[0]);
+        Assert.Equal(1.5, target.Params.DMaxPerChannel[0]);
+        Assert.Equal(1.5, locked.Params.ExposureEv);
+        Assert.Equal(1.5, target.Params.ExposureEv);
+        Assert.True(target.Params.FlipH);
+        Assert.Equal(.4, target.Params.CropRect!.Value.X, 10);
+        Assert.Equal(0, untouched.Params.ExposureEv);
+        Assert.False(untouched.Params.FlipH);
+
+        vm.Undo();
+        Assert.Equal(0, vm.Frames[2].Params.ExposureEv);
+        Assert.Equal(.12, vm.Frames[2].Params.DMinPerChannel[0]);
+        Assert.False(vm.Frames[2].Params.FlipH);
+    }
+
+    [Fact]
+    public async Task Sync_auto_calibration_uses_the_target_pixels_and_respects_density_locks()
+    {
+        string folder = Path.Combine(TestDataIsolation.Root, $"sync-auto-calibration-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        var frames = Enumerable.Range(0, 4).Select(index =>
+        {
+            string path = Path.Combine(folder, $"frame{index}.tif");
+            TiffIO.ExportTiff16(Negative(index), path);
+            return new Project.Frame
+            {
+                SourcePath = path,
+                Params = new() { DensitySyncLocked = index == 2 },
+            };
+        }).ToList();
+        string project = Path.Combine(folder, "roll.ncproj");
+        Project.Save(project, new() { Meta = new() { InputType = "tiff", TiffIsLinear = true }, Frames = frames });
+        using var vm = new MainViewModel();
+        await vm.OpenProjectAsync(project);
+        vm.EnterDevelop();
+        await WaitForFrame(vm);
+        var source = vm.Frames[0];
+        var target = vm.Frames[1];
+        var locked = vm.Frames[2];
+        target.IsSelected = locked.IsSelected = true;
+        var request = vm.SnapshotFrameSync()!.Value;
+
+        Assert.NotNull(await vm.ApplyFrameSyncAsync(request.Source, request.Targets, FrameSyncFields.AutoCalibrate));
+        Assert.Same(source, vm.CurrentFrame);
+        var calibrated = target.Params.Clone();
+        Assert.NotEqual(frames[1].Params.DMaxPerChannel, calibrated.DMaxPerChannel);
+        foreach (int index in new[] { 0, 2, 3 })
+            Assert.Equal(frames[index].Params.DMaxPerChannel, vm.Frames[index].Params.DMaxPerChannel);
+
+        vm.Undo();
+        await WaitForFrame(vm);
+        Assert.Equal(frames[1].Params.DMaxPerChannel, target.Params.DMaxPerChannel);
+        vm.HasImage = false;
+        vm.CurrentFrame = target;
+        await WaitForFrame(vm);
+        vm.AutoInvertCurrentFrame();
+        Assert.Equal(vm.DMinPerChannel, calibrated.DMinPerChannel);
+        Assert.Equal(vm.DMaxPerChannel, calibrated.DMaxPerChannel);
+    }
+
     [Fact]
     public async Task Density_sync_copies_one_rgb_endpoint_and_skips_a_locked_frame()
     {
@@ -67,7 +193,7 @@ public sealed class FrameAutoBatchTests
     }
 
     [Fact]
-    public async Task Calibration_box_tracks_fixed_scan_coordinates_after_crop_mirror_and_reopen()
+    public async Task Crop_clears_the_old_calibration_box_and_a_new_box_tracks_mirrors_and_reopen()
     {
         string folder = Path.Combine(TestDataIsolation.Root, "tracked-calibration-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
@@ -82,6 +208,11 @@ public sealed class FrameAutoBatchTests
         await WaitForFrame(vm);
         vm.SetCalibrationRegion((.2, .3, .2, .2));
         vm.SetCrop((.1, .1, .5, .8));
+        Assert.False(vm.HasCalibrationRegion);
+        Assert.False(vm.ShowCalibrationRegion);
+        Assert.Null(vm.VisibleCalibrationRegion);
+        vm.ShowCalibrationRegion = true;
+        vm.SetCalibrationRegion((.2, .25, .4, .25));
         CheckBox(.2, .25, .4, .25);
         vm.FlipHorizontal();
         CheckBox(.4, .25, .4, .25);

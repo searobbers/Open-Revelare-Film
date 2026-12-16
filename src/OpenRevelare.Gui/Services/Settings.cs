@@ -168,6 +168,8 @@ public static class Settings
         public List<CaptureDevice> FilmCameras { get; set; } = [];
         public List<CaptureDevice> FilmLenses { get; set; } = [];
         public List<string> RollCameras { get; set; } = [];
+        public List<string> HiddenRollCameras { get; set; } = [];
+        [JsonInclude] internal Dictionary<string, CanisterCatalog.Stock> FilmStockEdits { get; set; } = [];
         public List<string> ShootingLocations { get; set; } = [];
         public Dictionary<string, List<string>> CustomFilmStocks { get; set; } = [];
     }

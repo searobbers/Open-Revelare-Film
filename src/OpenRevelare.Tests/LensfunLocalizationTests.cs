@@ -12,7 +12,7 @@ public sealed class LensfunLocalizationTests
     {
         Dictionary<string, string> Read(string language)
         {
-            var loader = new StandardAssetLoader(typeof(OpenRevelare.Gui.Views.ImportDialog).Assembly);
+            var loader = new StandardAssetLoader(typeof(OpenRevelare.Gui.Views.RollImportPanel).Assembly);
             using var stream = loader.Open(new Uri($"avares://OpenRevelare/Assets/i18n/{language}.json"));
             return JsonSerializer.Deserialize<Dictionary<string, string>>(stream)!;
         }

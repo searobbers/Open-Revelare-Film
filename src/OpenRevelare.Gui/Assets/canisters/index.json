@@ -23,10 +23,18 @@
       "label": "ISO",
       "type": "number",
       "tiers": [
+        12,
+        25,
         50,
+        80,
         100,
+        125,
+        160,
         200,
+        250,
+        320,
         400,
+        500,
         800,
         1600,
         3200
@@ -53,7 +61,20 @@
       "LFANI",
       "Optik Oldschool",
       "巨星Yes!Star",
-      "Lomography"
+      "Lomography",
+      "Bergger",
+      "Ferrania",
+      "Harman",
+      "Kentmere",
+      "Rollei",
+      "Adox",
+      "AgfaPhoto",
+      "Candido",
+      "CatLABS",
+      "Flic Film",
+      "Kosmo Foto",
+      "ORWO",
+      "Street Candy"
     ]
   },
   "items": [
@@ -742,19 +763,19 @@
         "iso": 50
       },
       "tags": [
-        "在产",
         "120",
-        "包装"
+        "E-6"
       ],
-      "notes": "RVP 50 包装",
-      "original": "images/original/cmurap20nnmu7.png",
-      "thumb": "images/thumb/cmurap20nnmu7.webp",
+      "notes": "RVP 50 日光型反转片，色彩饱和，适合风光。",
+      "original": "images/original/120-fujifilm-velvia-50.png",
       "status": "visible",
       "createdAt": "2026-10-02T18:31:12.139Z",
       "updatedAt": "2026-10-09T16:51:52.688Z",
-      "w": 1536,
-      "h": 1024,
-      "sourceName": "ChatGPT Image 2026年9月23日 02_05_02.png"
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-fujifilm-velvia-50.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/fuji-velvia-film-120-colour-iso-50-5-pack",
+      "artwork": "AI Pixel"
     },
     {
       "id": "cmurap9mq3joc",
@@ -1017,13 +1038,14 @@
       ],
       "notes": "C-41冲洗通用可按320度拍，光线不足时200度",
       "original": "images/original/cmuqjd11gm9jl.png",
-      "thumb": "images/thumb/cmuqjd11gm9jl.webp",
       "status": "visible",
       "createdAt": "2026-10-02T05:46:33.082Z",
       "updatedAt": "2026-10-09T16:51:00.018Z",
-      "w": 1254,
-      "h": 1254,
-      "sourceName": "喏斯​无碳5207 135暗盒.png"
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-rosfilm-ahu5207.png",
+      "artwork": "AI Pixel",
+      "sourceUrl": "https://github.com/ohsobrkn/canister-library"
     },
     {
       "id": "cmuqjd12638js",
@@ -1041,13 +1063,14 @@
       ],
       "notes": "C-41冲洗通用可按100度拍，光线不足时100度",
       "original": "images/original/cmuqjd12638js.png",
-      "thumb": "images/thumb/cmuqjd12638js.webp",
       "status": "visible",
       "createdAt": "2026-10-02T05:46:33.094Z",
       "updatedAt": "2026-10-09T16:50:51.242Z",
-      "w": 2048,
-      "h": 2048,
-      "sourceName": "喏斯​无碳AHU5213 135暗盒.png"
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-rosfilm-ahu5213.png",
+      "artwork": "AI Pixel",
+      "sourceUrl": "https://github.com/ohsobrkn/canister-library"
     },
     {
       "id": "cmuqjd7006233",
@@ -1225,9 +1248,10 @@
       },
       "tags": [
         "在产",
-        "120"
+        "120",
+        "C-41"
       ],
-      "notes": "",
+      "notes": "日光型彩色负片，色调偏暖，适合日常拍摄。",
       "original": "images/original/cmuqixl5uwa84.png",
       "thumb": "images/thumb/cmuqixl5uwa84.webp",
       "status": "visible",
@@ -1258,6 +1282,2656 @@
       "w": 1024,
       "h": 1536,
       "sourceName": "柯达金200 135暗盒.png"
+    },
+    {
+      "id": "120-bergger-pancro-400",
+      "name": "Pancro 400",
+      "attrs": {
+        "manufacturer": "Bergger",
+        "filmType": "黑白负片",
+        "iso": 400
+      },
+      "tags": [
+        "120",
+        "黑白冲洗"
+      ],
+      "notes": "双乳剂全色黑白负片，曝光宽容度高。",
+      "original": "images/original/120-bergger-pancro-400.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-bergger-pancro-400.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/bergger-pan400-film-120-b-w-iso-400",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-cinestill-400d",
+      "name": "400D",
+      "attrs": {
+        "manufacturer": "CineStill",
+        "filmType": "彩色负片",
+        "iso": 400
+      },
+      "tags": [
+        "120",
+        "C-41"
+      ],
+      "notes": "400Dynamic，日光型彩色负片，宽容度高。",
+      "original": "images/original/120-cinestill-400d.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-cinestill-400d.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/cinestill-400d-120-film",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-cinestill-50d",
+      "name": "50D",
+      "attrs": {
+        "manufacturer": "CineStill",
+        "filmType": "彩色负片",
+        "iso": 50
+      },
+      "tags": [
+        "120",
+        "C-41"
+      ],
+      "notes": "低速日光型，适合明亮户外和精细影像。",
+      "original": "images/original/120-cinestill-50d.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-cinestill-50d.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/cinestill-x-pro-daylight-film-120-colour-iso-50",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-cinestill-800t",
+      "name": "800T",
+      "attrs": {
+        "manufacturer": "CineStill",
+        "filmType": "彩色负片",
+        "iso": 800
+      },
+      "tags": [
+        "120",
+        "C-41"
+      ],
+      "notes": "3200 K 钨丝灯平衡，适合夜景，点状强光周围易出现红色光晕。",
+      "original": "images/original/120-cinestill-800t.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-cinestill-800t.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/cinestill-800t-tungsten-film-120-colour-iso-800",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-cinestill-bwxx",
+      "name": "BwXX",
+      "attrs": {
+        "manufacturer": "CineStill",
+        "filmType": "黑白负片",
+        "iso": 250
+      },
+      "tags": [
+        "120",
+        "黑白冲洗"
+      ],
+      "notes": "Double-X 黑白电影负片，日光 EI 250，钨丝灯 EI 200。",
+      "original": "images/original/120-cinestill-bwxx.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-cinestill-bwxx.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/cinestill-bwxx-250-120-film",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-ferrania-p30",
+      "name": "P30",
+      "attrs": {
+        "manufacturer": "Ferrania",
+        "filmType": "黑白负片",
+        "iso": 80
+      },
+      "tags": [
+        "120",
+        "黑白冲洗"
+      ],
+      "notes": "意大利全色黑白负片，反差较高，细颗粒。",
+      "original": "images/original/120-ferrania-p30.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-ferrania-p30_01.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/ferrania-p30-120-film",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-foma-fomapan-100-classic",
+      "name": "Fomapan 100 Classic",
+      "attrs": {
+        "manufacturer": "Foma",
+        "filmType": "黑白负片",
+        "iso": 100
+      },
+      "tags": [
+        "120",
+        "黑白冲洗"
+      ],
+      "notes": "经典全色黑白负片，适合自然光静物与风光。",
+      "original": "images/original/120-foma-fomapan-100-classic.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-foma-fomapan-100-classic.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/foma-classic-film-120-b-w-iso-100",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-foma-fomapan-200-creative",
+      "name": "Fomapan 200 Creative",
+      "attrs": {
+        "manufacturer": "Foma",
+        "filmType": "黑白负片",
+        "iso": 200
+      },
+      "tags": [
+        "120",
+        "黑白冲洗"
+      ],
+      "notes": "中速全色黑白负片，适合表现丰富灰阶。",
+      "original": "images/original/120-foma-fomapan-200-creative.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-foma-fomapan-200-creative.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/foma-creative-film-120-b-w-iso-200",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-foma-fomapan-400-action",
+      "name": "Fomapan 400 Action",
+      "attrs": {
+        "manufacturer": "Foma",
+        "filmType": "黑白负片",
+        "iso": 400
+      },
+      "tags": [
+        "120",
+        "黑白冲洗"
+      ],
+      "notes": "高速全色黑白负片，适合抓拍及较低照度。",
+      "original": "images/original/120-foma-fomapan-400-action.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-foma-fomapan-400-action.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/foma-action-film-120-b-w-iso-400",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-fujifilm-neopan-100-acros-ii",
+      "name": "NEOPAN 100 ACROS II",
+      "attrs": {
+        "manufacturer": "Fujifilm",
+        "filmType": "黑白负片",
+        "iso": 100
+      },
+      "tags": [
+        "120",
+        "黑白冲洗"
+      ],
+      "notes": "细颗粒黑白负片，适合长时间曝光及精细纹理。",
+      "original": "images/original/120-fujifilm-neopan-100-acros-ii.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-fujifilm-neopan-100-acros-ii.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/fuji-neopan-acros-ii-film-120",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-fujifilm-provia-100f",
+      "name": "PROVIA 100F",
+      "attrs": {
+        "manufacturer": "Fujifilm",
+        "filmType": "彩色反转片",
+        "iso": 100
+      },
+      "tags": [
+        "120",
+        "E-6"
+      ],
+      "notes": "RDP III 日光型反转片，色彩平衡，适合风光和商业拍摄。",
+      "original": "images/original/120-fujifilm-provia-100f.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-fujifilm-provia-100f.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/fuji-provia-100f-film-120-colour-iso-100-5-pack",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-fujifilm-velvia-100",
+      "name": "Velvia 100",
+      "attrs": {
+        "manufacturer": "Fujifilm",
+        "filmType": "彩色反转片",
+        "iso": 100
+      },
+      "tags": [
+        "120",
+        "E-6"
+      ],
+      "notes": "RVP 100 日光型反转片，色彩饱和，适合风光。",
+      "original": "images/original/120-fujifilm-velvia-100.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-fujifilm-velvia-100.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/fuji-velvia-film-120-colour-iso-100-5-pack",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-harman-phoenix-200",
+      "name": "Phoenix 200",
+      "attrs": {
+        "manufacturer": "Harman",
+        "filmType": "彩色负片",
+        "iso": 200
+      },
+      "tags": [
+        "120",
+        "C-41"
+      ],
+      "notes": "第一代日光型彩色负片，反差较高，强光处易产生光晕。",
+      "original": "images/original/120-harman-phoenix-200.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-harman-phoenix-200.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/harman-phoenix-200-120-film",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-harman-phoenix-ii-200",
+      "name": "Phoenix II 200",
+      "attrs": {
+        "manufacturer": "Harman",
+        "filmType": "彩色负片",
+        "iso": 200
+      },
+      "tags": [
+        "120",
+        "C-41"
+      ],
+      "notes": "第二代 Phoenix 日光型彩色负片，标称 ISO 200。",
+      "original": "images/original/120-harman-phoenix-ii-200.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-harman-phoenix-ii-200_01.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/harman-phoenix-2-120-film",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-harman-red-125",
+      "name": "RED 125",
+      "attrs": {
+        "manufacturer": "Harman",
+        "filmType": "彩色负片",
+        "iso": 125
+      },
+      "tags": [
+        "120",
+        "C-41"
+      ],
+      "notes": "Redscale 反装彩色负片，呈现红、橙和黄色调。",
+      "original": "images/original/120-harman-red-125.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-harman-red-125.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/harman-red-125-120-film",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-ilford-delta-100-professional",
+      "name": "Delta 100 Professional",
+      "attrs": {
+        "manufacturer": "Ilford",
+        "filmType": "黑白负片",
+        "iso": 100
+      },
+      "tags": [
+        "120",
+        "黑白冲洗"
+      ],
+      "notes": "Core-Shell 晶体技术，适合表现明亮环境中的细节。",
+      "original": "images/original/120-ilford-delta-100-professional.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-ilford-delta-100-professional.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/ilford-delta-film-120-b-w-iso-100",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-ilford-delta-3200-professional",
+      "name": "Delta 3200 Professional",
+      "attrs": {
+        "manufacturer": "Ilford",
+        "filmType": "黑白负片",
+        "iso": 3200
+      },
+      "tags": [
+        "120",
+        "黑白冲洗"
+      ],
+      "notes": "标称拍摄指数 EI 3200，适合弱光。日光下实测 ISO 1000，按曝光指数调整显影。",
+      "original": "images/original/120-ilford-delta-3200-professional.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-ilford-delta-3200-professional.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/ilford-delta-film-120-b-w-iso-3200",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-ilford-delta-400-professional",
+      "name": "Delta 400 Professional",
+      "attrs": {
+        "manufacturer": "Ilford",
+        "filmType": "黑白负片",
+        "iso": 400
+      },
+      "tags": [
+        "120",
+        "黑白冲洗"
+      ],
+      "notes": "细颗粒全色黑白负片，兼顾感光度和清晰度。",
+      "original": "images/original/120-ilford-delta-400-professional.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-ilford-delta-400-professional.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/ilford-delta-film-120-b-w-iso-400",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-ilford-fp4-plus",
+      "name": "FP4 Plus",
+      "attrs": {
+        "manufacturer": "Ilford",
+        "filmType": "黑白负片",
+        "iso": 125
+      },
+      "tags": [
+        "120",
+        "黑白冲洗"
+      ],
+      "notes": "中低速全色黑白负片，颗粒细腻，适合静物和风光。",
+      "original": "images/original/120-ilford-fp4-plus.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-ilford-fp4-plus.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/ilford-fp4-plus-film-120-b-w-iso-125",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-ilford-hp5-plus",
+      "name": "HP5 Plus",
+      "attrs": {
+        "manufacturer": "Ilford",
+        "filmType": "黑白负片",
+        "iso": 400
+      },
+      "tags": [
+        "120",
+        "黑白冲洗"
+      ],
+      "notes": "宽容度高的全色黑白负片，适合街拍和迫冲。",
+      "original": "images/original/120-ilford-hp5-plus.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-ilford-hp5-plus.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/ilford-hp5-plus-film-120-b-w-iso-400",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-ilford-ortho-plus-80",
+      "name": "Ortho Plus 80",
+      "attrs": {
+        "manufacturer": "Ilford",
+        "filmType": "黑白负片",
+        "iso": 80
+      },
+      "tags": [
+        "120",
+        "黑白冲洗"
+      ],
+      "notes": "正色黑白负片，日光 EI 80、钨丝灯 EI 40，对红光不敏感。",
+      "original": "images/original/120-ilford-ortho-plus-80.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-ilford-ortho-plus-80.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/ilford-ortho-plus-80-120-film-medium-format",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-ilford-pan-f-plus",
+      "name": "Pan F Plus",
+      "attrs": {
+        "manufacturer": "Ilford",
+        "filmType": "黑白负片",
+        "iso": 50
+      },
+      "tags": [
+        "120",
+        "黑白冲洗"
+      ],
+      "notes": "低速全色黑白负片，细颗粒、高反差。",
+      "original": "images/original/120-ilford-pan-f-plus.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-ilford-pan-f-plus.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/ilford-panf-plus-film-120-b-w-iso-50",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-ilford-sfx-200",
+      "name": "SFX 200",
+      "attrs": {
+        "manufacturer": "Ilford",
+        "filmType": "黑白负片",
+        "iso": 200
+      },
+      "tags": [
+        "120",
+        "黑白冲洗"
+      ],
+      "notes": "扩展红光感度黑白负片，配深红滤镜可获得近红外效果。",
+      "original": "images/original/120-ilford-sfx-200.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-ilford-sfx-200.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/ilford-sfx-film-120-b-w-iso-200",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-ilford-xp2-super",
+      "name": "XP2 Super",
+      "attrs": {
+        "manufacturer": "Ilford",
+        "filmType": "黑白负片",
+        "iso": 400
+      },
+      "tags": [
+        "120",
+        "C-41"
+      ],
+      "notes": "染料成像的黑白负片，使用彩色负片 C-41 工艺冲洗。",
+      "original": "images/original/120-ilford-xp2-super.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-ilford-xp2-super.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/ilford-xp2-film-120-b-w-iso-400",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-kentmere-pan-100",
+      "name": "Pan 100",
+      "attrs": {
+        "manufacturer": "Kentmere",
+        "filmType": "黑白负片",
+        "iso": 100
+      },
+      "tags": [
+        "120",
+        "黑白冲洗"
+      ],
+      "notes": "中低速全色黑白负片，颗粒细腻，适合日光拍摄。",
+      "original": "images/original/120-kentmere-pan-100.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-kentmere-pan-100.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/kentmere-100-120-film",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-kentmere-pan-200",
+      "name": "Pan 200",
+      "attrs": {
+        "manufacturer": "Kentmere",
+        "filmType": "黑白负片",
+        "iso": 200
+      },
+      "tags": [
+        "120",
+        "黑白冲洗"
+      ],
+      "notes": "全色黑白负片，兼顾锐度和反差，适合日常记录。",
+      "original": "images/original/120-kentmere-pan-200.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-kentmere-pan-200.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/kentmere-200-120-film",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-kentmere-pan-400",
+      "name": "Pan 400",
+      "attrs": {
+        "manufacturer": "Kentmere",
+        "filmType": "黑白负片",
+        "iso": 400
+      },
+      "tags": [
+        "120",
+        "黑白冲洗"
+      ],
+      "notes": "全色黑白负片，中等反差，适合街头纪实和迫冲。",
+      "original": "images/original/120-kentmere-pan-400.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-kentmere-pan-400_02.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/kentmere-400-120-film",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-kodak-ektachrome-e100",
+      "name": "Ektachrome E100",
+      "attrs": {
+        "manufacturer": "Kodak",
+        "filmType": "彩色反转片",
+        "iso": 100
+      },
+      "tags": [
+        "120",
+        "E-6"
+      ],
+      "notes": "日光型彩色反转片，细颗粒，适合直接投影和风光。",
+      "original": "images/original/120-kodak-ektachrome-e100.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-kodak-ektachrome-e100.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/kodak-ektachrome-120-slide-film",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-kodak-ektacolor-pro-160",
+      "name": "Ektacolor Pro 160",
+      "attrs": {
+        "manufacturer": "Kodak",
+        "filmType": "彩色负片",
+        "iso": 160
+      },
+      "tags": [
+        "120",
+        "C-41"
+      ],
+      "notes": "日光型专业彩色负片，适合柔和肤色和细节。",
+      "original": "images/original/120-kodak-ektacolor-pro-160.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-kodak-ektacolor-pro-160.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/kodak-ektacolor-pro-160-120-film",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-kodak-ektacolor-pro-400",
+      "name": "Ektacolor Pro 400",
+      "attrs": {
+        "manufacturer": "Kodak",
+        "filmType": "彩色负片",
+        "iso": 400
+      },
+      "tags": [
+        "120",
+        "C-41"
+      ],
+      "notes": "中高速专业彩色负片，适合人像与多种光照。",
+      "original": "images/original/120-kodak-ektacolor-pro-400.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-kodak-ektacolor-pro-400.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/kodak-ektacolor-pro-400-120-film",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-kodak-ektacolor-pro-800",
+      "name": "Ektacolor Pro 800",
+      "attrs": {
+        "manufacturer": "Kodak",
+        "filmType": "彩色负片",
+        "iso": 800
+      },
+      "tags": [
+        "120",
+        "C-41"
+      ],
+      "notes": "高速专业彩色负片，适用于较弱光线。",
+      "original": "images/original/120-kodak-ektacolor-pro-800.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-kodak-ektacolor-pro-800.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/kodak-ektacolor-pro-800-120-film",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-kodak-ektar-100",
+      "name": "Ektar 100",
+      "attrs": {
+        "manufacturer": "Kodak",
+        "filmType": "彩色负片",
+        "iso": 100
+      },
+      "tags": [
+        "120",
+        "C-41"
+      ],
+      "notes": "日光型，细颗粒、高饱和，适合风光和产品。",
+      "original": "images/original/120-kodak-ektar-100.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-kodak-ektar-100.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/kodak-ektar-film-120-colour-iso-100-5-pack",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-kodak-portra-160",
+      "name": "Portra 160",
+      "attrs": {
+        "manufacturer": "Kodak",
+        "filmType": "彩色负片",
+        "iso": 160
+      },
+      "tags": [
+        "120",
+        "C-41"
+      ],
+      "notes": "日光型，低反差、细颗粒，适合自然肤色和肖像。",
+      "original": "images/original/120-kodak-portra-160.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-kodak-portra-160_01.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/kodak-portra-film-120-colour-iso-160-5-pack",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-kodak-portra-400",
+      "name": "Portra 400",
+      "attrs": {
+        "manufacturer": "Kodak",
+        "filmType": "彩色负片",
+        "iso": 400
+      },
+      "tags": [
+        "120",
+        "C-41"
+      ],
+      "notes": "日光型，曝光宽容度高，适合人像和日常纪实。",
+      "original": "images/original/120-kodak-portra-400.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-kodak-portra-400.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/kodak-portra-film-120-colour-iso-400-5-pack",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-kodak-portra-800",
+      "name": "Portra 800",
+      "attrs": {
+        "manufacturer": "Kodak",
+        "filmType": "彩色负片",
+        "iso": 800
+      },
+      "tags": [
+        "120",
+        "C-41"
+      ],
+      "notes": "高速日光型，适合弱光环境中的人像拍摄。",
+      "original": "images/original/120-kodak-portra-800.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-kodak-portra-800.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/kodak-portra-film-120-colour-iso-800-5-pack",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-kodak-t-max-100",
+      "name": "T-MAX 100",
+      "attrs": {
+        "manufacturer": "Kodak",
+        "filmType": "黑白负片",
+        "iso": 100
+      },
+      "tags": [
+        "120",
+        "黑白冲洗"
+      ],
+      "notes": "100TMX，T-Grain 技术，适合精细纹理和高分辨率拍摄。",
+      "original": "images/original/120-kodak-t-max-100.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-kodak-t-max-100.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/kodak-t-max-100-b-w-120-film",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-kodak-t-max-400",
+      "name": "T-MAX 400",
+      "attrs": {
+        "manufacturer": "Kodak",
+        "filmType": "黑白负片",
+        "iso": 400
+      },
+      "tags": [
+        "120",
+        "黑白冲洗"
+      ],
+      "notes": "400TMY-2，T-Grain 技术，高感光度兼顾细颗粒。",
+      "original": "images/original/120-kodak-t-max-400.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-kodak-t-max-400.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/kodak-t-max-120-film-b-w-iso-400",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-kodak-tri-x-400",
+      "name": "Tri-X 400",
+      "attrs": {
+        "manufacturer": "Kodak",
+        "filmType": "黑白负片",
+        "iso": 400
+      },
+      "tags": [
+        "120",
+        "黑白冲洗"
+      ],
+      "notes": "400TX 经典全色黑白负片，颗粒明显，适合纪实及迫冲。",
+      "original": "images/original/120-kodak-tri-x-400.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-kodak-tri-x-400.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/kodak-tri-x-120-film",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-lomography-color-negative-100",
+      "name": "Color Negative 100",
+      "attrs": {
+        "manufacturer": "Lomography",
+        "filmType": "彩色负片",
+        "iso": 100
+      },
+      "tags": [
+        "120",
+        "C-41"
+      ],
+      "notes": "日光型彩色负片，适合晴天，颜色鲜明。",
+      "original": "images/original/120-lomography-color-negative-100.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-lomography-color-negative-100.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/lomography-colour-negative-film-120-colour-iso-100-3-pack",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-lomography-color-negative-400",
+      "name": "Color Negative 400",
+      "attrs": {
+        "manufacturer": "Lomography",
+        "filmType": "彩色负片",
+        "iso": 400
+      },
+      "tags": [
+        "120",
+        "C-41"
+      ],
+      "notes": "日光型彩色负片，适合旅行及日常记录。",
+      "original": "images/original/120-lomography-color-negative-400.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-lomography-color-negative-400.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/lomography-colour-negative-film-120-colour-iso-400-3-pack",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-lomography-color-negative-800",
+      "name": "Color Negative 800",
+      "attrs": {
+        "manufacturer": "Lomography",
+        "filmType": "彩色负片",
+        "iso": 800
+      },
+      "tags": [
+        "120",
+        "C-41"
+      ],
+      "notes": "高速彩色负片，适合黄昏或较暗环境。",
+      "original": "images/original/120-lomography-color-negative-800.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-lomography-color-negative-800.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/lomography-colour-negative-film-120-colour-iso-800-3-pack",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-lomography-lomochrome-color-92-400",
+      "name": "LomoChrome Color ’92 400",
+      "attrs": {
+        "manufacturer": "Lomography",
+        "filmType": "彩色负片",
+        "iso": 400
+      },
+      "tags": [
+        "120",
+        "C-41"
+      ],
+      "notes": "复古风格彩色负片，带有较明显的颗粒。",
+      "original": "images/original/120-lomography-lomochrome-color-92-400.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-lomography-lomochrome-color-92-400.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/lomography-lomochrome-colour-92-120-film",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-lomography-lomochrome-metropolis-xr-100-400",
+      "name": "LomoChrome Metropolis XR 100–400",
+      "attrs": {
+        "manufacturer": "Lomography",
+        "filmType": "彩色负片",
+        "iso": 400
+      },
+      "tags": [
+        "120",
+        "C-41"
+      ],
+      "notes": "可按 EI 100–400 曝光，低饱和、高反差，适合城市题材。",
+      "original": "images/original/120-lomography-lomochrome-metropolis-xr-100-400.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-lomography-lomochrome-metropolis-xr-100-400.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/lomography-metropolis-film-120",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-lomography-lomochrome-purple-xr-100-400",
+      "name": "LomoChrome Purple XR 100–400",
+      "attrs": {
+        "manufacturer": "Lomography",
+        "filmType": "彩色负片",
+        "iso": 400
+      },
+      "tags": [
+        "120",
+        "C-41"
+      ],
+      "notes": "可按 EI 100–400 曝光，绿色植被会呈现紫色偏移。",
+      "original": "images/original/120-lomography-lomochrome-purple-xr-100-400.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-lomography-lomochrome-purple-xr-100-400.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/lomography-lomochrome-purple-film-120",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-lucky-colour-c200",
+      "name": "Colour C200",
+      "attrs": {
+        "manufacturer": "乐凯LUCKY",
+        "filmType": "彩色负片",
+        "iso": 200
+      },
+      "tags": [
+        "120",
+        "C-41"
+      ],
+      "notes": "乐凯日光型彩色负片，中等颗粒，反差较高。",
+      "original": "images/original/120-lucky-colour-c200.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-lucky-colour-c200.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/lucky-colour-c200-120-film",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-lucky-colour-c400",
+      "name": "Colour C400",
+      "attrs": {
+        "manufacturer": "乐凯LUCKY",
+        "filmType": "彩色负片",
+        "iso": 400
+      },
+      "tags": [
+        "120",
+        "C-41"
+      ],
+      "notes": "乐凯日光型彩色负片，暖色调，适合多种光照条件。",
+      "original": "images/original/120-lucky-colour-c400.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-lucky-colour-c400.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/lucky-colour-c400-120-film",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-lucky-shd-100",
+      "name": "SHD 100",
+      "attrs": {
+        "manufacturer": "乐凯LUCKY",
+        "filmType": "黑白负片",
+        "iso": 100
+      },
+      "tags": [
+        "120",
+        "黑白冲洗"
+      ],
+      "notes": "乐凯全色黑白负片，适合日光拍摄。",
+      "original": "images/original/120-lucky-shd-100.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-lucky-shd-100.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/lucky-film-shd-100-120-film",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-lucky-shd-400",
+      "name": "SHD 400",
+      "attrs": {
+        "manufacturer": "乐凯LUCKY",
+        "filmType": "黑白负片",
+        "iso": 400
+      },
+      "tags": [
+        "120",
+        "黑白冲洗"
+      ],
+      "notes": "乐凯高速黑白负片，适合人像与日常纪实。",
+      "original": "images/original/120-lucky-shd-400.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-lucky-shd-400.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/lucky-film-shd-400-120-film",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-rollei-infrared-400",
+      "name": "Infrared 400",
+      "attrs": {
+        "manufacturer": "Rollei",
+        "filmType": "黑白负片",
+        "iso": 400
+      },
+      "tags": [
+        "120",
+        "黑白冲洗"
+      ],
+      "notes": "红外感光黑白负片，使用红外滤镜须增加曝光。",
+      "original": "images/original/120-rollei-infrared-400.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-rollei-infrared-400.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/rollei-infrared-film-120-infrared-iso-400",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-rollei-rpx-100",
+      "name": "RPX 100",
+      "attrs": {
+        "manufacturer": "Rollei",
+        "filmType": "黑白负片",
+        "iso": 100
+      },
+      "tags": [
+        "120",
+        "黑白冲洗"
+      ],
+      "notes": "中低速全色黑白负片，适合风光和人像。",
+      "original": "images/original/120-rollei-rpx-100.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-rollei-rpx-100.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/rollei-rpx-film-120-b-w-iso-100",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-rollei-rpx-25",
+      "name": "RPX 25",
+      "attrs": {
+        "manufacturer": "Rollei",
+        "filmType": "黑白负片",
+        "iso": 25
+      },
+      "tags": [
+        "120",
+        "黑白冲洗"
+      ],
+      "notes": "低速全色黑白负片，细颗粒、高分辨率。",
+      "original": "images/original/120-rollei-rpx-25.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-rollei-rpx-25.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/rollei-rpx-film-120-b-w-iso-25",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-rollei-rpx-400",
+      "name": "RPX 400",
+      "attrs": {
+        "manufacturer": "Rollei",
+        "filmType": "黑白负片",
+        "iso": 400
+      },
+      "tags": [
+        "120",
+        "黑白冲洗"
+      ],
+      "notes": "高速全色黑白负片，适合街拍和多变光线。",
+      "original": "images/original/120-rollei-rpx-400.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-rollei-rpx-400.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/rollei-rpx-film-120-b-w-iso-400",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "120-rollei-superpan-200",
+      "name": "Superpan 200",
+      "attrs": {
+        "manufacturer": "Rollei",
+        "filmType": "黑白负片",
+        "iso": 200
+      },
+      "tags": [
+        "120",
+        "黑白冲洗"
+      ],
+      "notes": "扩展红光感度黑白负片，适合建筑和风光。",
+      "original": "images/original/120-rollei-superpan-200.png",
+      "status": "visible",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "120-rollei-superpan-200.png",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/rollei-superpan-film-120-b-w-iso-200",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-adox-chs-100-ii",
+      "name": "CHS 100 II",
+      "attrs": {
+        "manufacturer": "Adox",
+        "filmType": "黑白负片",
+        "iso": 100
+      },
+      "tags": [
+        "135",
+        "黑白冲洗"
+      ],
+      "notes": "带双重防光晕层的黑白负片，细节锐利。",
+      "original": "images/original/135-adox-chs-100-ii.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/adox-chs-film-35mm-b-w-iso-100",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-adox-chs-100-ii.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-adox-cms-20-ii-pro",
+      "name": "CMS 20 II Pro",
+      "attrs": {
+        "manufacturer": "Adox",
+        "filmType": "黑白负片",
+        "iso": 12
+      },
+      "tags": [
+        "135",
+        "黑白冲洗"
+      ],
+      "notes": "高分辨率微粒黑白负片，常用 EI 12–20，推荐 ADOTECH 专用显影。",
+      "original": "images/original/135-adox-cms-20-ii-pro.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/adox-cms-20-film",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-adox-cms-20-ii-pro.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-adox-hr-50",
+      "name": "HR-50",
+      "attrs": {
+        "manufacturer": "Adox",
+        "filmType": "黑白负片",
+        "iso": 50
+      },
+      "tags": [
+        "135",
+        "黑白冲洗"
+      ],
+      "notes": "高分辨率黑白负片，扩展红光感度，适合风光和建筑。",
+      "original": "images/original/135-adox-hr-50.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/adox-hr-50-film-35mm-b-w-iso-50",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-adox-hr-50.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-adox-scala-50",
+      "name": "Scala 50",
+      "attrs": {
+        "manufacturer": "Adox",
+        "filmType": "黑白反转片",
+        "iso": 50
+      },
+      "tags": [
+        "135",
+        "黑白反转冲洗"
+      ],
+      "notes": "低速黑白反转片，采用黑白反转工艺制作透明正片。",
+      "original": "images/original/135-adox-scala-50.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/adox-scala-film-35mm-b-w-iso-50",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-adox-scala-50.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-agfaphoto-apx-100",
+      "name": "APX 100",
+      "attrs": {
+        "manufacturer": "AgfaPhoto",
+        "filmType": "黑白负片",
+        "iso": 100
+      },
+      "tags": [
+        "135",
+        "黑白冲洗"
+      ],
+      "notes": "细颗粒全色黑白负片，适合风光和建筑拍摄。",
+      "original": "images/original/135-agfaphoto-apx-100.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/agfaphoto-apx-film-35mm-b-w-iso-100",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-agfaphoto-apx-100.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-agfaphoto-apx-200-pro",
+      "name": "APX 200 Pro",
+      "attrs": {
+        "manufacturer": "AgfaPhoto",
+        "filmType": "黑白负片",
+        "iso": 200
+      },
+      "tags": [
+        "135",
+        "黑白冲洗"
+      ],
+      "notes": "中速全色黑白负片，适合日光与日常摄影。",
+      "original": "images/original/135-agfaphoto-apx-200-pro.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/agfaphoto-apx-200-pro-35mm-film",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-agfaphoto-apx-200-pro.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-agfaphoto-apx-400",
+      "name": "APX 400",
+      "attrs": {
+        "manufacturer": "AgfaPhoto",
+        "filmType": "黑白负片",
+        "iso": 400
+      },
+      "tags": [
+        "135",
+        "黑白冲洗"
+      ],
+      "notes": "高速全色黑白负片，适合街头纪实和较弱光线。",
+      "original": "images/original/135-agfaphoto-apx-400.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/agfaphoto-apx-film-35mm-b-w-iso-400",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-agfaphoto-apx-400.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-agfaphoto-color-400",
+      "name": "Color 400",
+      "attrs": {
+        "manufacturer": "AgfaPhoto",
+        "filmType": "彩色负片",
+        "iso": 400
+      },
+      "tags": [
+        "135",
+        "C-41"
+      ],
+      "notes": "24 张装彩色负片，适合旅行和日常拍摄。",
+      "original": "images/original/135-agfaphoto-color-400.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/agfaphoto-color-400-35mm-film",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-agfaphoto-color-400.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-bergger-pancro-400",
+      "name": "Pancro 400",
+      "attrs": {
+        "manufacturer": "Bergger",
+        "filmType": "黑白负片",
+        "iso": 400
+      },
+      "tags": [
+        "135",
+        "黑白冲洗"
+      ],
+      "notes": "双乳剂全色黑白负片，曝光宽容度高。",
+      "original": "images/original/135-bergger-pancro-400.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/bergger-pan400-film-35-b-w-iso-400",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-bergger-pancro-400.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-candido-200",
+      "name": "200",
+      "attrs": {
+        "manufacturer": "Candido",
+        "filmType": "彩色负片",
+        "iso": 200
+      },
+      "tags": [
+        "135",
+        "C-41"
+      ],
+      "notes": "中速日光型彩色负片，适合暖色调日常拍摄。",
+      "original": "images/original/135-candido-200.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/candido-200-35mm-film",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-candido-200.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-candido-400",
+      "name": "400",
+      "attrs": {
+        "manufacturer": "Candido",
+        "filmType": "彩色负片",
+        "iso": 400
+      },
+      "tags": [
+        "135",
+        "C-41"
+      ],
+      "notes": "中高速彩色负片，适合多变光线及街头摄影。",
+      "original": "images/original/135-candido-400.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/candido-400-35mm-film",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-candido-400.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-candido-50",
+      "name": "50",
+      "attrs": {
+        "manufacturer": "Candido",
+        "filmType": "彩色负片",
+        "iso": 50
+      },
+      "tags": [
+        "135",
+        "C-41"
+      ],
+      "notes": "日光型低速彩色负片，强光下颗粒细腻。",
+      "original": "images/original/135-candido-50.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/candido-50-35mm-film",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-candido-50.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-candido-800",
+      "name": "800",
+      "attrs": {
+        "manufacturer": "Candido",
+        "filmType": "彩色负片",
+        "iso": 800
+      },
+      "tags": [
+        "135",
+        "C-41"
+      ],
+      "notes": "高速彩色负片，适合夜景与室内拍摄。",
+      "original": "images/original/135-candido-800.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/candido-800-35mm-film",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-candido-800.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-catlabs-x-film-320-pro",
+      "name": "X Film 320 Pro",
+      "attrs": {
+        "manufacturer": "CatLABS",
+        "filmType": "黑白负片",
+        "iso": 320
+      },
+      "tags": [
+        "135",
+        "黑白冲洗"
+      ],
+      "notes": "中高速黑白负片，适合多种光照条件。",
+      "original": "images/original/135-catlabs-x-film-320-pro.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/catlabs-x-film-320-pro-35mm-film",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-catlabs-x-film-320-pro.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-cinestill-bwxx",
+      "name": "BwXX",
+      "attrs": {
+        "manufacturer": "CineStill",
+        "filmType": "黑白负片",
+        "iso": 250
+      },
+      "tags": [
+        "135",
+        "黑白冲洗"
+      ],
+      "notes": "Double-X 黑白电影负片，日光 EI 250，钨丝灯 EI 200。",
+      "original": "images/original/135-cinestill-bwxx.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/cinestill-bwxx-film-35mm-b-w-iso-250",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-cinestill-bwxx.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-ferrania-p30",
+      "name": "P30",
+      "attrs": {
+        "manufacturer": "Ferrania",
+        "filmType": "黑白负片",
+        "iso": 80
+      },
+      "tags": [
+        "135",
+        "黑白冲洗"
+      ],
+      "notes": "意大利全色黑白负片，反差较高，细颗粒。",
+      "original": "images/original/135-ferrania-p30.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/ferrania-p30-35mm-film-b-w-iso-80",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-ferrania-p30.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-ferrania-p33",
+      "name": "P33",
+      "attrs": {
+        "manufacturer": "Ferrania",
+        "filmType": "黑白负片",
+        "iso": 160
+      },
+      "tags": [
+        "135",
+        "黑白冲洗"
+      ],
+      "notes": "意大利黑白负片，颗粒细腻，适合街拍与人像。",
+      "original": "images/original/135-ferrania-p33.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/ferrania-p33-35mm-film",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-ferrania-p33.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-flic-film-chrome-100",
+      "name": "Chrome 100",
+      "attrs": {
+        "manufacturer": "Flic Film",
+        "filmType": "彩色反转片",
+        "iso": 100
+      },
+      "tags": [
+        "135",
+        "E-6"
+      ],
+      "notes": "日光型彩色反转片，颗粒细腻，适合幻灯投影。",
+      "original": "images/original/135-flic-film-chrome-100.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/flic-film-chrome-100-35mm-film-short-dated",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-flic-film-chrome-100.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-flic-film-cine-color-200t",
+      "name": "Cine Color 200T",
+      "attrs": {
+        "manufacturer": "Flic Film",
+        "filmType": "彩色负片",
+        "iso": 200
+      },
+      "tags": [
+        "135",
+        "ECN-2",
+        "电影卷"
+      ],
+      "notes": "VISION3 钨丝灯型中速电影负片，适合人工照明。",
+      "original": "images/original/135-flic-film-cine-color-200t.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/flic-film-cine-colour-200t-35mm-film",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-flic-film-cine-color-200t.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-flic-film-cine-color-250d",
+      "name": "Cine Color 250D",
+      "attrs": {
+        "manufacturer": "Flic Film",
+        "filmType": "彩色负片",
+        "iso": 250
+      },
+      "tags": [
+        "135",
+        "ECN-2",
+        "电影卷"
+      ],
+      "notes": "VISION3 日光型电影负片，适合自然光拍摄。",
+      "original": "images/original/135-flic-film-cine-color-250d.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/flic-film-cine-colour-250d-35mm-film",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-flic-film-cine-color-250d.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-flic-film-cine-color-500t",
+      "name": "Cine Color 500T",
+      "attrs": {
+        "manufacturer": "Flic Film",
+        "filmType": "彩色负片",
+        "iso": 500
+      },
+      "tags": [
+        "135",
+        "ECN-2",
+        "电影卷"
+      ],
+      "notes": "VISION3 钨丝灯型高速电影负片，适合夜景和室内。",
+      "original": "images/original/135-flic-film-cine-color-500t.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/flic-film-cine-colour-500t-35mm-film",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-flic-film-cine-color-500t.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-flic-film-cine-color-50d",
+      "name": "Cine Color 50D",
+      "attrs": {
+        "manufacturer": "Flic Film",
+        "filmType": "彩色负片",
+        "iso": 50
+      },
+      "tags": [
+        "135",
+        "ECN-2",
+        "电影卷"
+      ],
+      "notes": "VISION3 日光型电影负片，低感光度、细颗粒。",
+      "original": "images/original/135-flic-film-cine-color-50d.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/flic-film-cine-color-vision3-50d-35mm-film",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-flic-film-cine-color-50d.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-flic-film-elektra-100",
+      "name": "Elektra 100",
+      "attrs": {
+        "manufacturer": "Flic Film",
+        "filmType": "彩色负片",
+        "iso": 100
+      },
+      "tags": [
+        "135",
+        "C-41"
+      ],
+      "notes": "日光型彩色负片，源自航空摄影胶片，细颗粒、高锐度。",
+      "original": "images/original/135-flic-film-elektra-100.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/flic-film-elektra-100-35mm-film",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-flic-film-elektra-100.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-foma-fomapan-r-100",
+      "name": "Fomapan R 100",
+      "attrs": {
+        "manufacturer": "Foma",
+        "filmType": "黑白反转片",
+        "iso": 100
+      },
+      "tags": [
+        "135",
+        "黑白反转冲洗"
+      ],
+      "notes": "黑白反转片，需专用反转工艺，适合幻灯投影。",
+      "original": "images/original/135-foma-fomapan-r-100.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/foma-fomapan-r-film-35mm-b-w-iso-100",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-foma-fomapan-r-100.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-fujifilm-400",
+      "name": "400",
+      "attrs": {
+        "manufacturer": "Fujifilm",
+        "filmType": "彩色负片",
+        "iso": 400
+      },
+      "tags": [
+        "135",
+        "C-41"
+      ],
+      "notes": "中高速彩色负片，曝光宽容度较高，适合日常拍摄。",
+      "original": "images/original/135-fujifilm-400.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/fujifilm-400-35mm-film",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-fujifilm-400.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-fujifilm-neopan-100-acros-ii",
+      "name": "NEOPAN 100 ACROS II",
+      "attrs": {
+        "manufacturer": "Fujifilm",
+        "filmType": "黑白负片",
+        "iso": 100
+      },
+      "tags": [
+        "135",
+        "黑白冲洗"
+      ],
+      "notes": "细颗粒黑白负片，适合长时间曝光及精细纹理。",
+      "original": "images/original/135-fujifilm-neopan-100-acros-ii.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/fuji-neopan-acros-film-35mm-colour-iso-100",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-fujifilm-neopan-100-acros-ii.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-fujifilm-neopan-400cn",
+      "name": "NEOPAN 400CN",
+      "attrs": {
+        "manufacturer": "Fujifilm",
+        "filmType": "黑白负片",
+        "iso": 400
+      },
+      "tags": [
+        "135",
+        "C-41"
+      ],
+      "notes": "采用 C-41 工艺冲洗的染料成像黑白负片。",
+      "original": "images/original/135-fujifilm-neopan-400cn.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/fujifilm-neopan-400cn-film-35mm-b-w-iso-400",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-fujifilm-neopan-400cn.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-fujifilm-pro-400h",
+      "name": "PRO 400H",
+      "attrs": {
+        "manufacturer": "Fujifilm",
+        "filmType": "彩色负片",
+        "iso": 400
+      },
+      "tags": [
+        "135",
+        "C-41"
+      ],
+      "notes": "专业彩色负片，色调柔和，常用于婚礼与人像摄影。",
+      "original": "images/original/135-fujifilm-pro-400h.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/fuji-pro-400h-film-35mm-colour-iso-400",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-fujifilm-pro-400h.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-fujifilm-superia-venus-800",
+      "name": "Superia Venus 800",
+      "attrs": {
+        "manufacturer": "Fujifilm",
+        "filmType": "彩色负片",
+        "iso": 800
+      },
+      "tags": [
+        "135",
+        "C-41"
+      ],
+      "notes": "高速彩色负片，适合室内和较暗环境。",
+      "original": "images/original/135-fujifilm-superia-venus-800.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/fujifilm-venus-800-film-35mm-colour-iso-800",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-fujifilm-superia-venus-800.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-fujifilm-superia-x-tra-400",
+      "name": "Superia X-TRA 400",
+      "attrs": {
+        "manufacturer": "Fujifilm",
+        "filmType": "彩色负片",
+        "iso": 400
+      },
+      "tags": [
+        "135",
+        "C-41"
+      ],
+      "notes": "日光型彩色负片，适合旅行与日常抓拍。",
+      "original": "images/original/135-fujifilm-superia-x-tra-400.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/fuji-superia-film-35mm-colour-iso-400",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-fujifilm-superia-x-tra-400.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-harman-phoenix-125",
+      "name": "Phoenix 125",
+      "attrs": {
+        "manufacturer": "Harman",
+        "filmType": "彩色负片",
+        "iso": 125
+      },
+      "tags": [
+        "135",
+        "C-41"
+      ],
+      "notes": "日光型彩色负片，色彩鲜明，适合创意拍摄。",
+      "original": "images/original/135-harman-phoenix-125.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/harman-phoenix-125-35mm-film",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-harman-phoenix-125.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-ilford-delta-100-professional",
+      "name": "Delta 100 Professional",
+      "attrs": {
+        "manufacturer": "Ilford",
+        "filmType": "黑白负片",
+        "iso": 100
+      },
+      "tags": [
+        "135",
+        "黑白冲洗"
+      ],
+      "notes": "Core-Shell 晶体技术，适合表现明亮环境中的细节。",
+      "original": "images/original/135-ilford-delta-100-professional.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/ilford-delta-film-35mm-b-w-iso-100",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-ilford-delta-100-professional.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-ilford-delta-3200-professional",
+      "name": "Delta 3200 Professional",
+      "attrs": {
+        "manufacturer": "Ilford",
+        "filmType": "黑白负片",
+        "iso": 3200
+      },
+      "tags": [
+        "135",
+        "黑白冲洗"
+      ],
+      "notes": "标称拍摄指数 EI 3200，适合弱光。日光下实测 ISO 1000，按曝光指数调整显影。",
+      "original": "images/original/135-ilford-delta-3200-professional.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/ilford-delta-3200-35mm-film",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-ilford-delta-3200-professional.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-ilford-delta-400-professional",
+      "name": "Delta 400 Professional",
+      "attrs": {
+        "manufacturer": "Ilford",
+        "filmType": "黑白负片",
+        "iso": 400
+      },
+      "tags": [
+        "135",
+        "黑白冲洗"
+      ],
+      "notes": "细颗粒全色黑白负片，兼顾感光度和清晰度。",
+      "original": "images/original/135-ilford-delta-400-professional.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/ilford-delta-film-35mm-b-w-iso-400",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-ilford-delta-400-professional.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-ilford-fp4-plus",
+      "name": "FP4 Plus",
+      "attrs": {
+        "manufacturer": "Ilford",
+        "filmType": "黑白负片",
+        "iso": 125
+      },
+      "tags": [
+        "135",
+        "黑白冲洗"
+      ],
+      "notes": "中低速全色黑白负片，颗粒细腻，适合静物和风光。",
+      "original": "images/original/135-ilford-fp4-plus.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/ilford-fp4-plus-35mm-film",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-ilford-fp4-plus.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-ilford-hp5-plus",
+      "name": "HP5 Plus",
+      "attrs": {
+        "manufacturer": "Ilford",
+        "filmType": "黑白负片",
+        "iso": 400
+      },
+      "tags": [
+        "135",
+        "黑白冲洗"
+      ],
+      "notes": "宽容度高的全色黑白负片，适合街拍和迫冲。",
+      "original": "images/original/135-ilford-hp5-plus.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/ilford-hp5-plus-35mm-film",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-ilford-hp5-plus.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-ilford-ortho-plus-80",
+      "name": "Ortho Plus 80",
+      "attrs": {
+        "manufacturer": "Ilford",
+        "filmType": "黑白负片",
+        "iso": 80
+      },
+      "tags": [
+        "135",
+        "黑白冲洗"
+      ],
+      "notes": "正色黑白负片，日光 EI 80、钨丝灯 EI 40，对红光不敏感。",
+      "original": "images/original/135-ilford-ortho-plus-80.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/ilford-ortho-80-35mm-film",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-ilford-ortho-plus-80.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-ilford-pan-f-plus",
+      "name": "Pan F Plus",
+      "attrs": {
+        "manufacturer": "Ilford",
+        "filmType": "黑白负片",
+        "iso": 50
+      },
+      "tags": [
+        "135",
+        "黑白冲洗"
+      ],
+      "notes": "低速全色黑白负片，细颗粒、高反差。",
+      "original": "images/original/135-ilford-pan-f-plus.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/ilford-panf-plus-35mm-film",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-ilford-pan-f-plus.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-ilford-sfx-200",
+      "name": "SFX 200",
+      "attrs": {
+        "manufacturer": "Ilford",
+        "filmType": "黑白负片",
+        "iso": 200
+      },
+      "tags": [
+        "135",
+        "黑白冲洗"
+      ],
+      "notes": "扩展红光感度黑白负片，配深红滤镜可获得近红外效果。",
+      "original": "images/original/135-ilford-sfx-200.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/ilford-sfx-film-35mm-b-w-iso-200",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-ilford-sfx-200.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-ilford-xp2-super",
+      "name": "XP2 Super",
+      "attrs": {
+        "manufacturer": "Ilford",
+        "filmType": "黑白负片",
+        "iso": 400
+      },
+      "tags": [
+        "135",
+        "C-41"
+      ],
+      "notes": "染料成像的黑白负片，使用彩色负片 C-41 工艺冲洗。",
+      "original": "images/original/135-ilford-xp2-super.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/ilford-xp2-film-35mm-b-w-iso-400",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-ilford-xp2-super.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-kentmere-pan-100",
+      "name": "Pan 100",
+      "attrs": {
+        "manufacturer": "Kentmere",
+        "filmType": "黑白负片",
+        "iso": 100
+      },
+      "tags": [
+        "135",
+        "黑白冲洗"
+      ],
+      "notes": "中低速全色黑白负片，颗粒细腻，适合日光拍摄。",
+      "original": "images/original/135-kentmere-pan-100.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/kentmere-pan-100-35mm-film",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-kentmere-pan-100.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-kentmere-pan-200",
+      "name": "Pan 200",
+      "attrs": {
+        "manufacturer": "Kentmere",
+        "filmType": "黑白负片",
+        "iso": 200
+      },
+      "tags": [
+        "135",
+        "黑白冲洗"
+      ],
+      "notes": "全色黑白负片，兼顾锐度和反差，适合日常记录。",
+      "original": "images/original/135-kentmere-pan-200.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/kentmere-200-35mm-film",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-kentmere-pan-200.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-kentmere-pan-400",
+      "name": "Pan 400",
+      "attrs": {
+        "manufacturer": "Kentmere",
+        "filmType": "黑白负片",
+        "iso": 400
+      },
+      "tags": [
+        "135",
+        "黑白冲洗"
+      ],
+      "notes": "全色黑白负片，中等反差，适合街头纪实和迫冲。",
+      "original": "images/original/135-kentmere-pan-400.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/kentmere-pan-400-35mm-film",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-kentmere-pan-400.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-kodak-colorplus-200",
+      "name": "ColorPlus 200",
+      "attrs": {
+        "manufacturer": "Kodak",
+        "filmType": "彩色负片",
+        "iso": 200
+      },
+      "tags": [
+        "135",
+        "C-41"
+      ],
+      "notes": "日光型彩色负片，色调偏暖，适合日常记录。",
+      "original": "images/original/135-kodak-colorplus-200.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/kodak-colorplus-35mm-film",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-kodak-colorplus-200_01.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-kodak-ektacolor-pro-160",
+      "name": "Ektacolor Pro 160",
+      "attrs": {
+        "manufacturer": "Kodak",
+        "filmType": "彩色负片",
+        "iso": 160
+      },
+      "tags": [
+        "135",
+        "C-41"
+      ],
+      "notes": "日光型专业彩色负片，适合柔和肤色和细节。",
+      "original": "images/original/135-kodak-ektacolor-pro-160.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/kodak-ektacolor-pro-160-35mm-film",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-kodak-ektacolor-pro-160.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-kodak-ektacolor-pro-400",
+      "name": "Ektacolor Pro 400",
+      "attrs": {
+        "manufacturer": "Kodak",
+        "filmType": "彩色负片",
+        "iso": 400
+      },
+      "tags": [
+        "135",
+        "C-41"
+      ],
+      "notes": "中高速专业彩色负片，适合人像与多种光照。",
+      "original": "images/original/135-kodak-ektacolor-pro-400.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/kodak-ektacolor-pro-400-35mm-film",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-kodak-ektacolor-pro-400.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-kodak-ektacolor-pro-800",
+      "name": "Ektacolor Pro 800",
+      "attrs": {
+        "manufacturer": "Kodak",
+        "filmType": "彩色负片",
+        "iso": 800
+      },
+      "tags": [
+        "135",
+        "C-41"
+      ],
+      "notes": "高速专业彩色负片，适用于较弱光线。",
+      "original": "images/original/135-kodak-ektacolor-pro-800.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/kodak-ektacolor-pro-800-35mm-film",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-kodak-ektacolor-pro-800.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-kodak-ektapan-100",
+      "name": "Ektapan 100",
+      "attrs": {
+        "manufacturer": "Kodak",
+        "filmType": "黑白负片",
+        "iso": 100
+      },
+      "tags": [
+        "135",
+        "黑白冲洗"
+      ],
+      "notes": "低速细颗粒黑白负片，适合光照充足的场景。",
+      "original": "images/original/135-kodak-ektapan-100.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/kodak-ektapan-100-35mm-film",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-kodak-ektapan-100.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-kodak-ektapan-400",
+      "name": "Ektapan 400",
+      "attrs": {
+        "manufacturer": "Kodak",
+        "filmType": "黑白负片",
+        "iso": 400
+      },
+      "tags": [
+        "135",
+        "黑白冲洗"
+      ],
+      "notes": "高速全色黑白负片，适合纪实及多变光线。",
+      "original": "images/original/135-kodak-ektapan-400.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/kodak-ektapan-400-35mm-film",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-kodak-ektapan-400.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-kodak-ektapan-p3200",
+      "name": "Ektapan P3200",
+      "attrs": {
+        "manufacturer": "Kodak",
+        "filmType": "黑白负片",
+        "iso": 3200
+      },
+      "tags": [
+        "135",
+        "黑白冲洗"
+      ],
+      "notes": "标称 EI 3200 的高速黑白负片，适合夜间与舞台摄影。",
+      "original": "images/original/135-kodak-ektapan-p3200.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/kodak-ektapan-p3200-35mm-film",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-kodak-ektapan-p3200.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-kodak-ektar-100",
+      "name": "Ektar 100",
+      "attrs": {
+        "manufacturer": "Kodak",
+        "filmType": "彩色负片",
+        "iso": 100
+      },
+      "tags": [
+        "135",
+        "C-41"
+      ],
+      "notes": "日光型，细颗粒、高饱和，适合风光和产品。",
+      "original": "images/original/135-kodak-ektar-100.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/kodak-ektar-35mm-film",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-kodak-ektar-100.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-kodak-kodacolor-100",
+      "name": "Kodacolor 100",
+      "attrs": {
+        "manufacturer": "Kodak",
+        "filmType": "彩色负片",
+        "iso": 100
+      },
+      "tags": [
+        "135",
+        "C-41"
+      ],
+      "notes": "日光型彩色负片，适合明亮户外与细节表现。",
+      "original": "images/original/135-kodak-kodacolor-100.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/kodacolor-100-35mm-film",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-kodak-kodacolor-100.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-kodak-t-max-100",
+      "name": "T-MAX 100",
+      "attrs": {
+        "manufacturer": "Kodak",
+        "filmType": "黑白负片",
+        "iso": 100
+      },
+      "tags": [
+        "135",
+        "黑白冲洗"
+      ],
+      "notes": "100TMX，T-Grain 技术，适合精细纹理和高分辨率拍摄。",
+      "original": "images/original/135-kodak-t-max-100.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/kodak-t-max-film-35mm-b-w-iso-100",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-kodak-t-max-100.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-kodak-t-max-400",
+      "name": "T-MAX 400",
+      "attrs": {
+        "manufacturer": "Kodak",
+        "filmType": "黑白负片",
+        "iso": 400
+      },
+      "tags": [
+        "135",
+        "黑白冲洗"
+      ],
+      "notes": "400TMY-2，T-Grain 技术，高感光度兼顾细颗粒。",
+      "original": "images/original/135-kodak-t-max-400.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/kodak-t-max-film-35mm-b-w-iso-400",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-kodak-t-max-400.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-kodak-t-max-p3200",
+      "name": "T-MAX P3200",
+      "attrs": {
+        "manufacturer": "Kodak",
+        "filmType": "黑白负片",
+        "iso": 3200
+      },
+      "tags": [
+        "135",
+        "黑白冲洗"
+      ],
+      "notes": "标称 EI 3200 的高速全色黑白负片，适合弱光摄影及迫冲。",
+      "original": "images/original/135-kodak-t-max-p3200.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/kodak-t-max-p3200-35mm-b-w-film",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-kodak-t-max-p3200.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-kodak-tri-x-400",
+      "name": "Tri-X 400",
+      "attrs": {
+        "manufacturer": "Kodak",
+        "filmType": "黑白负片",
+        "iso": 400
+      },
+      "tags": [
+        "135",
+        "黑白冲洗"
+      ],
+      "notes": "400TX 经典全色黑白负片，颗粒明显，适合纪实及迫冲。",
+      "original": "images/original/135-kodak-tri-x-400.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/kodak-tri-x-35mm-film",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-kodak-tri-x-400.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-kosmo-foto-agent-shadow-400",
+      "name": "Agent Shadow 400",
+      "attrs": {
+        "manufacturer": "Kosmo Foto",
+        "filmType": "黑白负片",
+        "iso": 400
+      },
+      "tags": [
+        "135",
+        "黑白冲洗"
+      ],
+      "notes": "高速黑白负片，适合街头、夜景和迫冲。",
+      "original": "images/original/135-kosmo-foto-agent-shadow-400.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/kosmo-foto-agent-shadow-400-35mm-film",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-kosmo-foto-agent-shadow-400.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-lomography-color-negative-400",
+      "name": "Color Negative 400",
+      "attrs": {
+        "manufacturer": "Lomography",
+        "filmType": "彩色负片",
+        "iso": 400
+      },
+      "tags": [
+        "135",
+        "C-41"
+      ],
+      "notes": "日光型彩色负片，适合旅行及日常记录。",
+      "original": "images/original/135-lomography-color-negative-400.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/lomography-colour-negative-film-35mm-colour-iso-400-3-pack",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-lomography-color-negative-400.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-lomography-color-negative-800",
+      "name": "Color Negative 800",
+      "attrs": {
+        "manufacturer": "Lomography",
+        "filmType": "彩色负片",
+        "iso": 800
+      },
+      "tags": [
+        "135",
+        "C-41"
+      ],
+      "notes": "高速彩色负片，适合黄昏或较暗环境。",
+      "original": "images/original/135-lomography-color-negative-800.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/lomography-colour-negative-film-35mm-colour-iso-800-3-pack",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-lomography-color-negative-800.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-lomography-lomochrome-purple-xr-100-400",
+      "name": "LomoChrome Purple XR 100–400",
+      "attrs": {
+        "manufacturer": "Lomography",
+        "filmType": "彩色负片",
+        "iso": 400
+      },
+      "tags": [
+        "135",
+        "C-41"
+      ],
+      "notes": "可按 EI 100–400 曝光，绿色植被会呈现紫色偏移。",
+      "original": "images/original/135-lomography-lomochrome-purple-xr-100-400.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/lomochrome-purple-film-lomography-35mm",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-lomography-lomochrome-purple-xr-100-400.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-lomography-redscale-100",
+      "name": "Redscale XR 50–200",
+      "attrs": {
+        "manufacturer": "Lomography",
+        "filmType": "彩色负片",
+        "iso": 100
+      },
+      "tags": [
+        "135",
+        "C-41"
+      ],
+      "notes": "可按 EI 50–200 曝光，默认 ISO 100。反装彩色负片，画面偏红橙色。",
+      "original": "images/original/135-lomography-redscale-100.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/lomography-redscale-35mm-film",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-lomography-redscale-100.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-lucky-shd-100",
+      "name": "SHD 100",
+      "attrs": {
+        "manufacturer": "乐凯LUCKY",
+        "filmType": "黑白负片",
+        "iso": 100
+      },
+      "tags": [
+        "135",
+        "黑白冲洗"
+      ],
+      "notes": "乐凯全色黑白负片，适合日光拍摄。",
+      "original": "images/original/135-lucky-shd-100.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/lucky-film-shd-100-35mm-film",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-lucky-shd-100.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-orwo-wolfen-nc400",
+      "name": "Wolfen NC400",
+      "attrs": {
+        "manufacturer": "ORWO",
+        "filmType": "彩色负片",
+        "iso": 400
+      },
+      "tags": [
+        "135",
+        "C-41"
+      ],
+      "notes": "彩色负片，色彩较柔和，具有电影感的颗粒表现。",
+      "original": "images/original/135-orwo-wolfen-nc400.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/orwo-wolfen-nc400-35mm-film",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-orwo-wolfen-nc400.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-rollei-infrared-400",
+      "name": "Infrared 400",
+      "attrs": {
+        "manufacturer": "Rollei",
+        "filmType": "黑白负片",
+        "iso": 400
+      },
+      "tags": [
+        "135",
+        "黑白冲洗"
+      ],
+      "notes": "红外感光黑白负片，使用红外滤镜须增加曝光。",
+      "original": "images/original/135-rollei-infrared-400.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/rollei-infrared-film-35mm-infrared-iso-400",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-rollei-infrared-400.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-rollei-ortho-25-plus",
+      "name": "Ortho 25 Plus",
+      "attrs": {
+        "manufacturer": "Rollei",
+        "filmType": "黑白负片",
+        "iso": 25
+      },
+      "tags": [
+        "135",
+        "黑白冲洗"
+      ],
+      "notes": "低速正色黑白负片，高反差，适合精细纹理表现。",
+      "original": "images/original/135-rollei-ortho-25-plus.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/rollei-ortho-25-plus-35mm-film",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-rollei-ortho-25-plus.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-rollei-rpx-100",
+      "name": "RPX 100",
+      "attrs": {
+        "manufacturer": "Rollei",
+        "filmType": "黑白负片",
+        "iso": 100
+      },
+      "tags": [
+        "135",
+        "黑白冲洗"
+      ],
+      "notes": "中低速全色黑白负片，适合风光和人像。",
+      "original": "images/original/135-rollei-rpx-100.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/rollei-rpx-film-35mm-b-w-iso-100",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-rollei-rpx-100.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-rollei-rpx-400",
+      "name": "RPX 400",
+      "attrs": {
+        "manufacturer": "Rollei",
+        "filmType": "黑白负片",
+        "iso": 400
+      },
+      "tags": [
+        "135",
+        "黑白冲洗"
+      ],
+      "notes": "高速全色黑白负片，适合街拍和多变光线。",
+      "original": "images/original/135-rollei-rpx-400.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/rollei-rpx-film-35mm-b-w-iso-400",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-rollei-rpx-400.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-rollei-retro-400s",
+      "name": "Retro 400S",
+      "attrs": {
+        "manufacturer": "Rollei",
+        "filmType": "黑白负片",
+        "iso": 400
+      },
+      "tags": [
+        "135",
+        "黑白冲洗"
+      ],
+      "notes": "扩展红光感度黑白负片，适合风光与纪实。",
+      "original": "images/original/135-rollei-retro-400s.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/rollei-retro-400s-film-35mm-b-w-iso-400",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-rollei-retro-400s_01.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-rollei-retro-80s",
+      "name": "Retro 80S",
+      "attrs": {
+        "manufacturer": "Rollei",
+        "filmType": "黑白负片",
+        "iso": 80
+      },
+      "tags": [
+        "135",
+        "黑白冲洗"
+      ],
+      "notes": "高锐度、细颗粒的全色黑白负片，适合明亮环境。",
+      "original": "images/original/135-rollei-retro-80s.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/rollei-retro-80s-film-35mm-b-w-iso-80",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-rollei-retro-80s.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-rollei-superpan-200",
+      "name": "Superpan 200",
+      "attrs": {
+        "manufacturer": "Rollei",
+        "filmType": "黑白负片",
+        "iso": 200
+      },
+      "tags": [
+        "135",
+        "黑白冲洗"
+      ],
+      "notes": "扩展红光感度黑白负片，适合建筑和风光。",
+      "original": "images/original/135-rollei-superpan-200.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/rollei-superpan-film-35mm-b-w-iso-200",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-rollei-superpan-200.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-street-candy-atm-400",
+      "name": "ATM 400",
+      "attrs": {
+        "manufacturer": "Street Candy",
+        "filmType": "黑白负片",
+        "iso": 400
+      },
+      "tags": [
+        "135",
+        "黑白冲洗"
+      ],
+      "notes": "源自监控摄影的黑白负片，反差较高，适合街头纪实。",
+      "original": "images/original/135-street-candy-atm-400.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/street-candy-atm400-film-35mm-b-w-iso-400",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-street-candy-atm-400.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-street-candy-mtn-100",
+      "name": "MTN 100",
+      "attrs": {
+        "manufacturer": "Street Candy",
+        "filmType": "黑白负片",
+        "iso": 100
+      },
+      "tags": [
+        "135",
+        "黑白冲洗"
+      ],
+      "notes": "全色黑白电影负片，适合日光下的街拍和静物。",
+      "original": "images/original/135-street-candy-mtn-100.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/street-candy-mtn100-35mm-film",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-street-candy-mtn-100.png",
+      "artwork": "AI Pixel"
+    },
+    {
+      "id": "135-street-candy-tasty-200",
+      "name": "Tasty 200",
+      "attrs": {
+        "manufacturer": "Street Candy",
+        "filmType": "彩色负片",
+        "iso": 200
+      },
+      "tags": [
+        "135",
+        "C-41"
+      ],
+      "notes": "中速彩色负片，饱和度较高，适合色彩鲜明的场景。",
+      "original": "images/original/135-street-candy-tasty-200.png",
+      "status": "visible",
+      "sourceUrl": "https://analoguewonderland.co.uk/products/street-candy-tasty-200-35mm-film",
+      "w": 2720,
+      "h": 4096,
+      "sourceName": "135-street-candy-tasty-200.png",
+      "artwork": "AI Pixel"
     }
   ]
 }

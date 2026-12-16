@@ -139,7 +139,8 @@ public sealed class PreviewViewportGeometry
         PreviewSize viewportLogicalSize,
         double renderScaling,
         double zoom = 1d,
-        PreviewPoint requestedPanLogical = default)
+        PreviewPoint requestedPanLogical = default,
+        double insetLogical = 0d)
     {
         if (imageSize.Width <= 0 || imageSize.Height <= 0)
             throw new ArgumentOutOfRangeException(nameof(imageSize), "Image size must be non-empty.");
@@ -149,6 +150,8 @@ public sealed class PreviewViewportGeometry
             throw new ArgumentOutOfRangeException(nameof(renderScaling), "Render scaling must be finite and positive.");
         if (!double.IsFinite(zoom) || zoom <= 0d)
             throw new ArgumentOutOfRangeException(nameof(zoom), "Zoom must be finite and positive.");
+        if (!double.IsFinite(insetLogical) || insetLogical < 0d)
+            throw new ArgumentOutOfRangeException(nameof(insetLogical), "Inset must be finite and nonnegative.");
         if (!double.IsFinite(requestedPanLogical.X) || !double.IsFinite(requestedPanLogical.Y))
             throw new ArgumentOutOfRangeException(nameof(requestedPanLogical), "Pan must be finite.");
 
@@ -162,7 +165,11 @@ public sealed class PreviewViewportGeometry
         FitScale = Math.Min(
             ViewportPhysicalSize.Width / (double)imageSize.Width,
             ViewportPhysicalSize.Height / (double)imageSize.Height);
-        MinimumZoom = FitScale > 1d ? 1d / FitScale : 1d;
+        double insetX = Math.Min(insetLogical * renderScaling, ViewportPhysicalSize.Width / 4d);
+        double insetY = Math.Min(insetLogical * renderScaling, ViewportPhysicalSize.Height / 4d);
+        double insetFit = Math.Min((ViewportPhysicalSize.Width - 2d * insetX) / imageSize.Width,
+            (ViewportPhysicalSize.Height - 2d * insetY) / imageSize.Height);
+        MinimumZoom = Math.Min(1d, insetFit) / FitScale;
         Zoom = Math.Max(zoom, MinimumZoom);
 
         double fittedWidth = imageSize.Width * FitScale;
@@ -180,13 +187,13 @@ public sealed class PreviewViewportGeometry
                 LetterboxPhysical.X,
                 LetterboxPhysical.Width,
                 ViewportPhysicalSize.Width,
-                Zoom),
+                Zoom, insetX),
             ClampPanAxis(
                 requestedPanPhysical.Y,
                 LetterboxPhysical.Y,
                 LetterboxPhysical.Height,
                 ViewportPhysicalSize.Height,
-                Zoom));
+                Zoom, insetY));
 
         DisplayedImagePhysical = new PreviewRect(
             (LetterboxPhysical.X * Zoom) + PanPhysical.X,
@@ -301,14 +308,14 @@ public sealed class PreviewViewportGeometry
         return checked((int)rounded);
     }
 
-    private static double ClampPanAxis(double pan, double offset, double length, int viewport, double zoom)
+    private static double ClampPanAxis(double pan, double offset, double length, int viewport, double zoom, double inset)
     {
         double scaledLength = length * zoom;
-        if (scaledLength <= viewport)
+        if (scaledLength <= viewport - 2d * inset)
             return ((viewport - scaledLength) / 2d) - (offset * zoom);
 
-        double minimum = viewport - ((offset + length) * zoom);
-        double maximum = -offset * zoom;
-        return Math.Clamp(pan, minimum, maximum);
+        double minimum = viewport - inset - ((offset + length) * zoom);
+        double maximum = inset - offset * zoom;
+        return Math.Clamp(pan, Math.Min(minimum, maximum), maximum);
     }
 }

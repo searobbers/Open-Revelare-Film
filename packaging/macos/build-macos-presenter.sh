@@ -49,10 +49,11 @@ clang++ \
   -framework MapKit -framework Contacts \
   -o "$OUT" \
   "$SRC_DIR/OpenRevelarePresentationMacOS.mm" \
-  "$SRC_DIR/OpenRevelareMapSearch.mm"
+  "$SRC_DIR/OpenRevelareMapSearch.mm" \
+  "$SRC_DIR/OpenRevelareImportPicker.mm"
 
 echo "== 校验导出 =="
-for sym in orwm_probe orwm_create orwm_resize orwm_present orwm_query_diagnostics orwm_destroy orwm_search_addresses; do
+for sym in orwm_probe orwm_create orwm_resize orwm_present orwm_query_diagnostics orwm_destroy orwm_search_addresses orwm_pick_import_sources; do
   nm -gU "$OUT" | grep -q " _${sym}$" || { echo "错误：缺少导出 $sym"; exit 1; }
 done
 # 不该导出的东西一个都不能漏出去：除 orwm_* 与 Obj-C 运行时元数据外，nm 应当是空的。

@@ -16,7 +16,7 @@ public sealed class ImportConfig
     /// the camera and the film stock are actually in front of you. Collecting them here does not
     /// lock anything in: the same fields stay editable in the sheet dialog.
     /// </summary>
-    public RollNotes Notes { get; } = new();
+    public RollNotes Notes { get; init; } = new();
     /// <summary>true = Path A (窄谱 RGB 合成光，需校正图); false = Path B (宽谱白光).</summary>
     public bool IsPositiveFilm { get; set; }
     public bool Monochrome { get; set; }

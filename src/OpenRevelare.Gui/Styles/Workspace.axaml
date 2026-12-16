@@ -1,6 +1,7 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:ctl="using:OpenRevelare.Gui.Controls">
+        xmlns:ctl="using:OpenRevelare.Gui.Controls"
+        xmlns:views="using:OpenRevelare.Gui.Views">
     <Styles.Resources>
         <!-- Keep TabStrip's selection and arrow-key semantics; own its entire visual surface. -->
         <ControlTheme x:Key="InspectorTabTheme" TargetType="TabStripItem">
@@ -10,6 +11,7 @@
             <Setter Property="Padding" Value="6,4" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="CornerRadius" Value="6" />
             <Setter Property="Foreground" Value="{DynamicResource TextDimBrush}" />
             <Setter Property="FontSize" Value="13" />
             <Setter Property="HorizontalContentAlignment" Value="Center" />
@@ -17,7 +19,7 @@
             <Setter Property="Template">
                 <ControlTemplate>
                     <Border Name="TabFace" Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="6">
+                            BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="{TemplateBinding CornerRadius}">
                             <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
                                               ContentTemplate="{TemplateBinding ContentTemplate}"
                                               Padding="{TemplateBinding Padding}"
@@ -27,18 +29,11 @@
                 </ControlTemplate>
             </Setter>
             <Style Selector="^:pointerover">
-                <Setter Property="Background" Value="{DynamicResource HoverSoftBrush}" />
                 <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
             </Style>
             <Style Selector="^:selected, ^:selected:pointerover">
-                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                <Setter Property="Foreground" Value="Black" />
                 <Setter Property="FontWeight" Value="SemiBold" />
-            </Style>
-            <Style Selector="^:selected:pointerover">
-                <Setter Property="Background" Value="Transparent" />
-            </Style>
-            <Style Selector="^:pressed">
-                <Setter Property="Background" Value="{DynamicResource PressSoftBrush}" />
             </Style>
             <Style Selector="^:focus-visible">
                 <Setter Property="BorderBrush" Value="{DynamicResource FocusBrush}" />
@@ -49,17 +44,31 @@
         </ControlTheme>
     </Styles.Resources>
     <Style Selector="ctl|HistogramView">
-        <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
+        <Setter Property="Background" Value="Transparent" />
         <Setter Property="GridBrush" Value="{DynamicResource BorderSoftBrush}" />
-        <Setter Property="AxisBrush" Value="{DynamicResource TextDimBrush}" />
         <Setter Property="WhiteMarkerBrush" Value="{DynamicResource WarnBrush}" />
         <Setter Property="ClipMarkerBrush" Value="#C65E49" />
     </Style>
     <Style Selector="ctl|WaveformView">
-        <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
+        <Setter Property="Background" Value="Transparent" />
         <Setter Property="GridBrush" Value="{DynamicResource BorderSoftBrush}" />
         <Setter Property="AxisBrush" Value="{DynamicResource TextDimBrush}" />
         <Setter Property="ReferenceBrush" Value="{DynamicResource WarnBrush}" />
+    </Style>
+    <Style Selector="ctl|CurveCanvas">
+        <Setter Property="PlotBrush" Value="{DynamicResource Panel2Brush}" />
+        <Setter Property="GridBrush" Value="{DynamicResource BorderSoftBrush}" />
+        <Setter Property="ReferenceBrush" Value="{DynamicResource BorderBrush2}" />
+        <Setter Property="CurveBrush" Value="{DynamicResource TextBrush}" />
+    </Style>
+    <Style Selector="ctl|CurveCanvas.redCurve">
+        <Setter Property="CurveBrush" Value="#D65858" />
+    </Style>
+    <Style Selector="ctl|CurveCanvas.greenCurve">
+        <Setter Property="CurveBrush" Value="#529968" />
+    </Style>
+    <Style Selector="ctl|CurveCanvas.blueCurve">
+        <Setter Property="CurveBrush" Value="#638DE8" />
     </Style>
     <!-- Surface hierarchy replaces repeated outlines; focus keeps an explicit edge. -->
     <Style Selector="Button, ToggleButton">
@@ -79,25 +88,82 @@
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource TextDimBrush}" />
         <Setter Property="Padding" Value="10,4" />
-        <Setter Property="Width" Value="108" />
-        <Setter Property="Height" Value="30" />
-        <Setter Property="CornerRadius" Value="5" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
     </Style>
     <Style Selector="Button.workspaceTab TextBlock">
         <Setter Property="TextWrapping" Value="NoWrap" />
     </Style>
     <Style Selector="Button.workspaceTab.active">
-        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
         <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
-    <Style Selector="Button.workspaceTab.active:pointerover /template/ ContentPresenter#PART_ContentPresenter,
-                     Button.workspaceTab.active:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Style Selector="Button.workspaceTab:disabled /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.workspaceChrome">
+        <Setter Property="Background" Value="{DynamicResource ChromeBrush}" />
+    </Style>
+    <Style Selector="Border.workspaceChrome.libraryMode">
+        <Setter Property="Background" Value="{DynamicResource BgBrush}" />
+    </Style>
+    <Style Selector="Button.libraryTool /template/ ContentPresenter#PART_ContentPresenter,
+                     Button.libraryTool:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                     Button.libraryTool:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.clearLibraryFilters:not(.available)">
+        <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="Button.searchTrigger /template/ ContentPresenter#PART_ContentPresenter,
+                     Button.searchTrigger:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                     Button.searchTrigger:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Foreground" Value="{DynamicResource TextDimBrush}" />
+    </Style>
+    <Style Selector="TextBox.librarySearchInput">
+        <Setter Property="Padding" Value="2,0,6,0" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBox.librarySearchInput /template/ Border#PART_BorderElement,
+                     TextBox.librarySearchInput:pointerover /template/ Border#PART_BorderElement,
+                     TextBox.librarySearchInput:focus /template/ Border#PART_BorderElement">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="Border.librarySearchOutline">
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush2}" />
+    </Style>
+    <Style Selector="Border.librarySearchOutline.editing">
+        <Setter Property="BorderBrush" Value="{DynamicResource FocusBrush}" />
     </Style>
     <Style Selector="Button.quiet">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource TextDimBrush}" />
+    </Style>
+    <Style Selector="Button.sliderValue">
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="ToggleButton.eyedropper:checked">
+        <Setter Property="Opacity" Value="0" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+        <Setter Property="Focusable" Value="False" />
+    </Style>
+    <Style Selector="Button.sliderValue /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Transitions" Value="{x:Null}" />
+    </Style>
+    <Style Selector="Button.sliderValue:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                     Button.sliderValue:pressed /template/ ContentPresenter#PART_ContentPresenter,
+                     Button.sliderValue:focus-visible /template/ ContentPresenter#PART_ContentPresenter,
+                     Button.sliderValue:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="TextBox.sliderValueEditor /template/ Border#PART_BorderElement,
+                     TextBox.sliderValueEditor:pointerover /template/ Border#PART_BorderElement,
+                     TextBox.sliderValueEditor:focus /template/ Border#PART_BorderElement">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="TextBox.sliderValueEditor:focus /template/ Border#PART_BorderElement">
+        <Setter Property="BorderBrush" Value="{DynamicResource FocusBrush}" />
     </Style>
     <Style Selector="ToggleButton.dustView, Button.dustView">
         <Setter Property="Background" Value="Transparent" />
@@ -162,10 +228,32 @@
         <Setter Property="CornerRadius" Value="{DynamicResource RadiusLg}" />
     </Style>
     <Style Selector="ctl|SegmentedTrack">
-        <Setter Property="IndicatorBrush" Value="{DynamicResource SelectedSurfaceBrush}" />
+        <Setter Property="IndicatorBrush" Value="White" />
         <Setter Property="Background" Value="{DynamicResource Panel2Brush}" />
         <Setter Property="CornerRadius" Value="{DynamicResource RadiusMd}" />
         <Setter Property="Padding" Value="3" />
+    </Style>
+    <!-- The moving indicator is the only segment fill. Keyboard focus still has an outline. -->
+    <Style Selector="ctl|SegmentedTrack Button:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                     ctl|SegmentedTrack Button:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="ctl|SegmentedTrack Button:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="{DynamicResource FocusBrush}" />
+    </Style>
+    <Style Selector="ctl|SegmentedTrack Button.active,
+                     ctl|SegmentedTrack Button.selected,
+                     ctl|SegmentedTrack Button.active /template/ ContentPresenter#PART_ContentPresenter,
+                     ctl|SegmentedTrack Button.selected /template/ ContentPresenter#PART_ContentPresenter,
+                     ctl|SegmentedTrack Button.active TextBlock,
+                     ctl|SegmentedTrack Button.selected TextBlock,
+                     ctl|SegmentedTrack TabStripItem:selected TextBlock,
+                     ctl|SegmentedTrack Button.active ctl|Icon,
+                     ctl|SegmentedTrack Button.selected ctl|Icon,
+                     ctl|SegmentedTrack TabStripItem:selected ctl|Icon">
+        <Setter Property="TextElement.Foreground" Value="Black" />
     </Style>
     <Style Selector="Border.countBadge">
         <Setter Property="Background" Value="{DynamicResource Panel2Brush}" />
@@ -250,18 +338,28 @@
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
     </Style>
-    <Style Selector="Grid#InspectorWorkspace Expander">
-        <Setter Property="Margin" Value="0,8,0,0" />
+    <Style Selector="StackPanel.inspectorSections">
+        <Setter Property="Grid.IsSharedSizeScope" Value="True" />
+        <Setter Property="Margin" Value="20,4,20,12" />
+        <Setter Property="Spacing" Value="6" />
     </Style>
-    <Style Selector="Grid#InspectorWorkspace Expander /template/ Border#SectionSurface">
-        <Setter Property="Padding" Value="0,8,0,2" />
+    <Style Selector="StackPanel.inspectorSections Expander">
+        <Setter Property="Margin" Value="0" />
     </Style>
-    <Style Selector="Grid#InspectorWorkspace Grid.pairedActions > Button, Grid#InspectorWorkspace Grid.pairedActions > ToggleButton">
-        <Setter Property="Background" Value="{DynamicResource Panel2Brush}" />
-        <Setter Property="FontSize" Value="12" />
+    <Style Selector="StackPanel.inspectorSections TextBlock">
+        <Setter Property="FontSize" Value="{DynamicResource FontSm}" />
     </Style>
-    <Style Selector="Grid#InspectorWorkspace Grid.pairedActions > Button.primary">
-        <Setter Property="Background" Value="{DynamicResource PrimaryBrush}" />
+    <Style Selector="StackPanel.inspectorSections TextBlock.groupHint">
+        <Setter Property="Margin" Value="0,2" />
+        <Setter Property="Foreground" Value="{DynamicResource TextDimBrush}" />
+    </Style>
+    <Style Selector="StackPanel.inspectorSections Border.smartFeedback">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="StackPanel.inspectorSections Border.smartFeedback.warning TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource WarnBrush}" />
     </Style>
     <Style Selector="Button.scopeAction">
         <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
@@ -302,33 +400,23 @@
         <Setter Property="Padding" Value="4,3" />
     </Style>
     <Style Selector="Button.renderSummary">
-        <Setter Property="Background" Value="{DynamicResource Panel2Brush}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Foreground" Value="{DynamicResource TextDimBrush}" />
-        <Setter Property="Padding" Value="10,4" />
+        <Setter Property="Padding" Value="0,4" />
     </Style>
-    <Style Selector="Button.renderSummary:pointerover">
-        <Setter Property="Background" Value="{DynamicResource ElevatedBrush}" />
+    <Style Selector="Button.renderSummary:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                     Button.renderSummary:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    </Style>
+    <Style Selector="Button.renderSummary:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="BorderThickness" Value="1" />
     </Style>
     <Style Selector="Border.taskRow">
         <Setter Property="Background" Value="{DynamicResource Panel2Brush}" />
         <Setter Property="CornerRadius" Value="{DynamicResource RadiusMd}" />
         <Setter Property="Padding" Value="10,8" />
-    </Style>
-    <Style Selector="Border.calibrationStage Expander">
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderBrush" Value="Transparent" />
-        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
-    </Style>
-    <Style Selector="Border.finishingStage Expander">
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderBrush" Value="Transparent" />
-        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
-    </Style>
-    <Style Selector="Grid.repairStage Expander">
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderBrush" Value="Transparent" />
-        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
     </Style>
     <Style Selector="TabItem.calibrationTab:selected">
         <Setter Property="Background" Value="{DynamicResource CalibrationTintBrush}" />
@@ -355,17 +443,74 @@
     <Style Selector="TabStrip.inspectorTabs TabStripItem">
         <Setter Property="Theme" Value="{StaticResource InspectorTabTheme}" />
     </Style>
-    <Style Selector="Border.orientationTools Button.icon">
-        <Setter Property="Width" Value="26" />
+    <Style Selector="Border#PreviewToolbar ToggleButton.icon:checked:not(:focus-visible) /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="BorderBrush" Value="Transparent" />
     </Style>
-    <Style Selector="Grid.compactTools TextBlock.toolCaption">
-        <Setter Property="IsVisible" Value="False" />
+    <Style Selector="Border#PreviewToolbar ToggleButton.icon:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                     Border#PreviewToolbar ToggleButton.icon:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource HoverSoftBrush}" />
     </Style>
-    <Style Selector="Grid.compactTools ToggleButton.viewMode">
-        <Setter Property="Width" Value="30" />
-        <Setter Property="Padding" Value="0" />
+    <Style Selector="Border#PreviewToolbar ToggleButton.calibrationRegionTool:checked /template/ ContentPresenter#PART_ContentPresenter,
+                     Border#PreviewToolbar ToggleButton.calibrationRegionTool:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                     ToggleButton.levelTool:checked /template/ ContentPresenter#PART_ContentPresenter,
+                     ToggleButton.levelTool:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                     ToggleButton.curveHue:checked /template/ ContentPresenter#PART_ContentPresenter,
+                     ToggleButton.curveHue:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="White" />
+        <Setter Property="Foreground" Value="Black" />
     </Style>
-    <Style Selector="Grid.compactTools ToggleButton.viewMode ctl|Icon">
-        <Setter Property="Margin" Value="0" />
+    <Style Selector="Border#PreviewToolbar ToggleButton.calibrationRegionTool:checked:not(:focus-visible) /template/ ContentPresenter#PART_ContentPresenter,
+                     ToggleButton.levelTool:checked:not(:focus-visible) /template/ ContentPresenter#PART_ContentPresenter,
+                     ToggleButton.curveHue:checked:not(:focus-visible) /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.toolEditing">
+        <Setter Property="Background" Value="White" />
+    </Style>
+    <Style Selector="Border.toolApplied">
+        <Setter Property="Background" Value="#363636" />
+    </Style>
+    <Style Selector=":is(Button).toolbarExpandable.active /template/ ContentPresenter#PART_ContentPresenter,
+                     :is(Button).toolbarExpandable.active:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="White" />
+        <Setter Property="Foreground" Value="Black" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.toolbarClear /template/ ContentPresenter#PART_ContentPresenter,
+                     Button.toolbarClear:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="ctl|SegmentedTrack#SplitModeTrack Button.workspaceTab TextBlock">
+        <Setter Property="Foreground" Value="#EEEEEE" />
+    </Style>
+    <Style Selector="ctl|SegmentedTrack#SplitModeTrack Button.workspaceTab.active TextBlock">
+        <Setter Property="Foreground" Value="Black" />
+    </Style>
+    <Style Selector="ComboBox.toolbarCropRatio">
+        <Setter Property="Foreground" Value="Black" />
+        <Setter Property="Padding" Value="3,0" />
+    </Style>
+    <Style Selector="ComboBox.toolbarCropRatio /template/ Border#Background,
+                     ComboBox.toolbarCropRatio:pointerover /template/ Border#Background,
+                     ComboBox.toolbarCropRatio:pressed /template/ Border#Background">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="ComboBox.toolbarCropRatio /template/ PathIcon#DropDownGlyph">
+        <Setter Property="Foreground" Value="Black" />
+    </Style>
+    <!-- The popup spans the expanded crop button, including the icon column. -->
+    <Style Selector="ComboBox.toolbarCropRatio /template/ Border#PopupBorder">
+        <Setter Property="MinWidth" Value="{x:Static views:MainWindow.CropToolbarExpandedWidth}" />
+    </Style>
+    <Style Selector="ComboBox.toolbarCropRatio ComboBoxItem /template/ HeaderedContentControl">
+        <Setter Property="Tag" Value="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" />
+    </Style>
+    <Style Selector="Border#PreviewToolbar Button.icon:disabled /template/ ContentPresenter#PART_ContentPresenter,
+                     Border#PreviewToolbar ToggleButton.icon:disabled /template/ ContentPresenter#PART_ContentPresenter,
+                     Button.functionButton:disabled /template/ ContentPresenter#PART_ContentPresenter,
+                     ToggleButton.functionButton:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
     </Style>
 </Styles>

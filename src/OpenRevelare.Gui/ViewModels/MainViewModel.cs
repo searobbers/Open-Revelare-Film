@@ -204,7 +204,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     /// preserves the buffer's size, so a normalised rect survives it unchanged — the same reason
     /// <see cref="CropFrameSize"/> ignores it.
     /// </summary>
-    private static (double X, double Y, double W, double H)? OrientRect(
+    internal static (double X, double Y, double W, double H)? OrientRect(
         (double X, double Y, double W, double H)? rect, FrameParams p)
     {
         if (rect is not { } r) return null;
@@ -715,6 +715,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     {
         Bitmap? old = f.Thumbnail;
         f.Thumbnail = bmp;
+        if (bmp is not null && _roll is { } roll) Library.ThumbnailReady(roll.Id, f, bmp);
         Retire(old);
     }
 
@@ -781,14 +782,14 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     [NotifyPropertyChangedFor(nameof(CanAutoCrop))]
     [NotifyPropertyChangedFor(nameof(CanSyncReferenceCrop))]
     [NotifyPropertyChangedFor(nameof(CanManualSplit), nameof(CanSyncManualSplit))]
-    [NotifyPropertyChangedFor(nameof(CanEditDensitySync), nameof(CanSyncDensity))]
+    [NotifyPropertyChangedFor(nameof(CanEditDensitySync), nameof(CanSyncDensity), nameof(CanOpenFrameSync))]
     private bool _isBusy;
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanEditLensCorrection))]
     [NotifyPropertyChangedFor(nameof(CanAutoCrop))]
     [NotifyPropertyChangedFor(nameof(CanSyncReferenceCrop))]
     [NotifyPropertyChangedFor(nameof(CanManualSplit), nameof(CanSyncManualSplit))]
-    [NotifyPropertyChangedFor(nameof(CanEditDensitySync), nameof(CanSyncDensity))]
+    [NotifyPropertyChangedFor(nameof(CanEditDensitySync), nameof(CanSyncDensity), nameof(CanOpenFrameSync))]
     private bool _hasImage;
     [ObservableProperty] private string _fileName = "";
     [ObservableProperty] private HistogramData? _histogram;   // RGB histogram of the rendered positive
@@ -1128,6 +1129,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     [ObservableProperty] private Bitmap? _sprocketMaskOverlay;
     [ObservableProperty] private Bitmap? _dustMaskOverlay;
     private bool _sprocketOverlayDirty = true;
+    private double? _sprocketPreviewThreshold;
     partial void OnSprocketEnabledChanged(bool value)
     {
         _sprocketOverlayDirty = true;
@@ -1141,6 +1143,17 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         else ScheduleRender();
     }
     partial void OnShowSprocketMaskChanged(bool value)
+        => RefreshSprocketPreview();
+
+    internal void PreviewSprocketMask(bool visible, double? threshold)
+    {
+        if (_sprocketPreviewThreshold == threshold && ShowSprocketMask == visible) return;
+        _sprocketPreviewThreshold = threshold;
+        if (ShowSprocketMask != visible) ShowSprocketMask = visible;
+        else if (visible) RefreshSprocketPreview();
+    }
+
+    private void RefreshSprocketPreview()
     {
         _sprocketOverlayDirty = true;
         UpdatePresentation(() =>
@@ -1313,7 +1326,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         // pixels, and a bool[] has no resampler. 1 = masked.
         var flags = new ImageBuffer(_previewLinear.Width, _previewLinear.Height);
         bool[] raw = Sprocket.MakeMask(_previewLinear.Data, _previewLinear.PixelCount,
-                                       (float)SprocketThreshold);
+                                       (float)(_sprocketPreviewThreshold ?? SprocketThreshold));
         for (int p = 0; p < raw.Length; p++)
         {
             if (!raw[p]) continue;
@@ -2029,11 +2042,12 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     {
         _sprocketOverlayDirty = true;
         var crop = FromDisplay(rect);
-        if (crop != _cropRect) _frameCalibrationRegion = CurrentCalibrationRegionInFile();
+        UseComposedFrameForCalibration();
         _cropRect = crop;
         OnPropertyChanged(nameof(VisibleCalibrationRegion));
         ClearAutoCropReviewAfterManualEdit();
         OnPropertyChanged(nameof(CanSyncReferenceCrop));
+        OnPropertyChanged(nameof(CurrentCrop));
         var s = _cropRect.Value;
         StatusText = Loc.F($"裁切 {s.X:F2},{s.Y:F2},{s.W:F2},{s.H:F2}");
         // A split frame's new rect moves its margin box, so the region on hand is the wrong part of
@@ -2048,6 +2062,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(VisibleCalibrationRegion));
         ClearAutoCropReviewAfterManualEdit();
         OnPropertyChanged(nameof(CanSyncReferenceCrop));
+        OnPropertyChanged(nameof(CurrentCrop));
         StatusText = Loc.T("已清除裁切");
         // Clearing a split frame's crop means it now owns the WHOLE scan — back to the strip.
         if (!ResyncSplitPreview()) ScheduleRender();
@@ -2245,7 +2260,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
     // ── Tone curves (gamma-2.2 domain; set by the CurveEditor via SetCurves) ─────
     private List<(double X, double Y)> _curveM = new(), _curveR = new(), _curveG = new(), _curveB = new();
-    private bool _curvePreserveHue = true;
+    private bool _curvePreserveHue;
 
     /// <summary>
     /// The live curves carry their own endpoints (see <see cref="FrameParams.CurveHasEndpoints"/>).
@@ -2256,10 +2271,9 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     /// </summary>
     private bool _curveHasEndpoints;
 
-    /// <summary>Push the four channel curves + hue-preserve flag from the editor and re-render.</summary>
+    /// <summary>Push the four channel curves from the editor and re-render.</summary>
     public void SetCurves(IReadOnlyList<(double X, double Y)> m, IReadOnlyList<(double X, double Y)> r,
-                          IReadOnlyList<(double X, double Y)> g, IReadOnlyList<(double X, double Y)> b,
-                          bool preserveHue)
+                          IReadOnlyList<(double X, double Y)> g, IReadOnlyList<(double X, double Y)> b)
     {
         // Anything arriving from the editor has been through EnsureEndpoints, so its ends are the
         // user's own black and white point from here on.
@@ -2268,6 +2282,12 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         _curveR = new List<(double, double)>(r);
         _curveG = new List<(double, double)>(g);
         _curveB = new List<(double, double)>(b);
+        ScheduleRender();
+    }
+
+    internal void SetCurvePreserveHue(bool preserveHue)
+    {
+        if (_curvePreserveHue == preserveHue) return;
         _curvePreserveHue = preserveHue;
         ScheduleRender();
     }
@@ -2712,6 +2732,16 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         catch (Exception ex) { StatusText = Loc.F($"{what}失败：{ex.Message}"); }
     }
 
+    internal void SampleDensityPoint(double x, double y, Action<(double X, double Y, double W, double H)> sample)
+    {
+        if (_previewLinear is not { } source) return;
+        int column = Math.Clamp((int)Math.Floor(x * source.Width), 0, source.Width - 1);
+        int row = Math.Clamp((int)Math.Floor(y * source.Height), 0, source.Height - 1);
+        var pixel = (column / (double)source.Width, row / (double)source.Height,
+                     1d / source.Width, 1d / source.Height);
+        sample(pixel);
+    }
+
     /// <summary>
     /// 片基采样：量出裸片基的**绝对密度**，写进黑端。
     ///
@@ -2946,7 +2976,11 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             // detection must leave that choice and the default threshold in place.
             if (threshold is { } suggestedThreshold)
             {
-                foreach (RollFrame f in importedFrames) f.Params.SprocketThreshold = suggestedThreshold;
+                foreach (RollFrame f in importedFrames)
+                {
+                    f.Params.SprocketThreshold = suggestedThreshold;
+                    f.InitialSprocketThreshold = suggestedThreshold;
+                }
                 if (_paramsLoaded)
                 {
                     bool wasConfigLoad = _configLoad;
@@ -4324,6 +4358,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         }
 
         CommitLiveParams(CurrentFrame);
+        CurrentFrame?.RememberAutoDensity();
         MarkRollDirty();
 
         ScheduleRender();
@@ -4860,6 +4895,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     /// measurement exactly where the gains act — after the print LUT, which is also where it
     /// belongs, since a stock's own cast is part of what the eyedropper is asked to neutralise.
     /// </summary>
+    internal void SampleDisplayNeutralPoint(double x, double y) => SampleDisplayNeutral((x, y, 0, 0));
+
     public void SampleDisplayNeutral((double X, double Y, double W, double H) rect) =>
         TrySample(Loc.T("白平衡吸管"), () =>
         {
@@ -4873,6 +4910,16 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                 ColorManagement).Pixels;
 
             var (x0, y0, x1, y1) = PixelBounds(positive, rect);
+            if (rect.W == 0 && rect.H == 0)
+            {
+                // Average the pixels next to the click so the existing clipping filter has enough samples.
+                int patchWidth = Math.Min(5, positive.Width);
+                int patchHeight = Math.Min(5, positive.Height);
+                x0 = Math.Clamp(x0 - patchWidth / 2, 0, positive.Width - patchWidth);
+                y0 = Math.Clamp(y0 - patchHeight / 2, 0, positive.Height - patchHeight);
+                x1 = x0 + patchWidth;
+                y1 = y0 + patchHeight;
+            }
             int width = positive.Width;
             float[] d = positive.Data;
             int n = Math.Max(0, (x1 - x0) * (y1 - y0));
@@ -5084,7 +5131,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             Temp = 0; Tint = 0; ExposureEv = 0;
             Black = 0; White = 0; Contrast = 0; Highlights = 0; Shadows = 0; Saturation = 0;
             _curveM = new(); _curveR = new(); _curveG = new(); _curveB = new();
-            _curvePreserveHue = true; _curveHasEndpoints = false;
+            _curvePreserveHue = reset.CurvePreserveHue; _curveHasEndpoints = false;
         }
         finally { _suppressRender = suppressed; }
         MarkEdit(); CommitUndo();
@@ -5135,6 +5182,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         // The library edits roll info straight from a card. When that card IS the open roll, it
         // has to go through these live notes — the editor owns the project file meanwhile.
         Library.LiveNotesFor = id => _roll?.Id == id ? Notes : null;
+        Library.LiveFramesFor = id => _roll?.Id == id ? Frames : null;
         // Roll notes feed both the .ncproj and the roll list's subtitle, so editing them in the
         // contact-sheet dialog has to dirty the roll like any other change.
         Notes.PropertyChanged += (_, _) => MarkRollDirty();
@@ -5186,6 +5234,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(AutoCropOutputHint));
         OnPropertyChanged(nameof(CropBatchDetectionLabel));
         NotifyAutoCropFailure();
+        if (HasLensCorrectionStatus) LensCorrectionStatusText = LensOriginText();
         NotifyLensfunInfo();
         NotifyRollBroadcastHints();
         OnPropertyChanged(nameof(SmartCastFeedbackText));
@@ -5229,15 +5278,31 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     /// </summary>
     [ObservableProperty] private bool _isLibraryMode = true;
 
-    /// <summary>Show the roll wall. Flushes first: the wall is drawn from the catalog and the
-    /// covers on disk, so a pending edit has to have landed before it is read back.</summary>
-    public async Task EnterLibraryAsync()
+    private Task? _libraryUpdate;
+
+    /// <summary>Show the roll wall immediately. Save the open roll independently of navigation.</summary>
+    public Task EnterLibraryAsync()
     {
-        if (_roll is { } roll && (!SheetStore.Exists(roll.Id) || !File.Exists(SheetStore.PreviewPathFor(roll.Id))))
-            MarkSheetDirty();
-        await FlushRollAsync();
         IsLibraryMode = true;
+        if (_libraryUpdate is null || _libraryUpdate.IsCompleted)
+            _libraryUpdate = UpdateLibraryAsync();
+        return _libraryUpdate;
+    }
+
+    private async Task UpdateLibraryAsync()
+    {
+        // Let the workspace lay out and paint before starting filesystem work.
+        if (Avalonia.Application.Current is not null)
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+        if (_disposed || !IsLibraryMode) return;
+
+        if (_roll is { } roll && !SheetStore.Exists(roll.Id) && !SheetStore.HasPreview(roll.Id))
+            MarkSheetDirty();
+        Task<bool> save = FlushRollAsync();
+        bool refreshAfterSave = !save.IsCompleted;
         await Library.RefreshAsync();
+        if (await save && refreshAfterSave && !_disposed && IsLibraryMode)
+            await Library.RefreshAsync();
     }
 
     /// <summary>Back to editing. Refuses when there is nothing open — an empty editing view with
@@ -5278,6 +5343,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
         _roll = new Catalog.Roll { Title = title, ProjectPath = Catalog.NewProjectPath(dir, title) };
         _savedProjectRevision = null;
+        _sheetDirty = true;
         SyncRollEntry();
         _roll.ImportedAt = _roll.LastOpenedAt = DateTime.Now;
         Catalog.Upsert(_roll);
@@ -5351,6 +5417,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             {
                 SourcePath = f.Path, IsVirtual = f.IsVirtual, Params = f.Params.Clone(),
                 SourceFingerprint = f.SourceFingerprint,
+                AutoCalibrated = f.MatchesAutoDensity(f.Params),
+                AutoSplit = f.AutomaticallySplit && f.Params.ManualSplit is not null,
             });
         return data;
     }

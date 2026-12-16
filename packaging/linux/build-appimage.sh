@@ -25,7 +25,7 @@ DO_PUBLISH=1
 VERSION="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' \
   "$ROOT/src/OpenRevelare.Gui/OpenRevelare.Gui.csproj" | head -1)"
 [ -n "$VERSION" ] || { echo "错误：没能从 OpenRevelare.Gui.csproj 读出 <Version>"; exit 1; }
-OUT="$ROOT/installer/OpenRevelare-${VERSION}-x86_64.AppImage"
+OUT="$ROOT/installer/Open-Revelare-Film-${VERSION}-x86_64.AppImage"
 
 echo "==> 版本：$VERSION"
 
@@ -64,7 +64,8 @@ mkdir -p "$APPDIR/usr/bin"
 cp -a "$PUB/." "$APPDIR/usr/bin/"
 
 # 跨机（尤其是从 Windows）拷来的产物没有执行位。.so 不需要 +x，主程序需要。
-chmod +x "$APPDIR/usr/bin/OpenRevelare"
+mv "$APPDIR/usr/bin/OpenRevelare" "$APPDIR/usr/bin/Open-Revelare-Film"
+chmod +x "$APPDIR/usr/bin/Open-Revelare-Film"
 # 调试符号不进分发包
 find "$APPDIR/usr/bin" -name '*.pdb' -delete
 
@@ -77,10 +78,10 @@ cp "$ROOT/src/OpenRevelare.Gui/Assets/icons/app-512.png" "$APPDIR/open-revelare.
 cat > "$APPDIR/open-revelare.desktop" <<'DESKTOP'
 [Desktop Entry]
 Type=Application
-Name=OpenRevelare
+Name=Open-Revelare-Film
 Comment=Color negative film de-masking tool
 Comment[zh_CN]=彩色负片去色罩工具
-Exec=OpenRevelare %f
+Exec=Open-Revelare-Film %f
 Icon=open-revelare
 Categories=Graphics;Photography;
 MimeType=application/x-ncproj;
@@ -93,7 +94,7 @@ DESKTOP
 cat > "$APPDIR/AppRun" <<'APPRUN'
 #!/usr/bin/env bash
 HERE="$(dirname "$(readlink -f "${0}")")"
-exec "$HERE/usr/bin/OpenRevelare" "$@"
+exec "$HERE/usr/bin/Open-Revelare-Film" "$@"
 APPRUN
 chmod +x "$APPDIR/AppRun"
 

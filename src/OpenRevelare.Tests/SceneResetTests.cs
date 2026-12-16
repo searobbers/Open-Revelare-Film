@@ -18,7 +18,7 @@ public sealed class SceneResetTests
         {
             ExposureEv = 0.7, Contrast = 0.2, Saturation = 0.3, WbGains = WbMath.TempTintToGains(40, -20),
             BlackPoint = 0.03, WhitePoint = 0.9, Highlights = -0.2, Shadows = 0.1,
-            CurvePointsM = [(0, 0), (0.5, 0.6), (1, 1)], CurvePreserveHue = false, CurveHasEndpoints = true,
+            CurvePointsM = [(0, 0), (0.5, 0.6), (1, 1)], CurvePreserveHue = true, CurveHasEndpoints = true,
             DMinPerChannel = [0.1, 0.2, 0.3], DMaxPerChannel = [2, 2.1, 2.4],
             CropRect = (0.1, 0.2, 0.7, 0.6), SplitCell = (0, 0, 0.5, 1), Rotation = 3, QuarterTurns = 1,
             DustEnabled = true, DustSpots = [new(0.3, 0.4, 0.02)], VignetteAmount = 0.2,
@@ -63,7 +63,7 @@ public sealed class SceneResetTests
         Assert.Equal(0, after.Highlights);
         Assert.All(after.WbGains, v => Assert.Equal(1, v));
         Assert.Empty(after.CurvePointsM);
-        Assert.True(after.CurvePreserveHue);
+        Assert.False(after.CurvePreserveHue);
         Assert.False(after.CurveHasEndpoints);
         Assert.Equal(1, notifications);
         vm.FrameParamsLoaded -= onLoaded;

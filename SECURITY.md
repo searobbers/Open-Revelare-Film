@@ -2,22 +2,17 @@
 
 ## 支持的版本
 
-只有最新发布版会收到修复。请先确认问题在 [latest release](https://github.com/Toshihiko-Lin/Open-Revelare/releases/latest) 上仍然存在。
+只有最新发布版会收到修复。请先确认问题在 [Film 正式版](https://github.com/searobbers/Open-Revelare-Film/releases) 上仍然存在。
 
 ## 报告漏洞
 
-**请不要开公开 issue。** 用 GitHub 的私密报告通道：
-[Security → Report a vulnerability](https://github.com/Toshihiko-Lin/Open-Revelare/security/advisories/new)
-
-请附上：影响的版本与平台、复现步骤、以及触发所需的文件（如果是构造的图像文件，请压成 zip）。
-
-这是一个个人维护的项目，没有 SLA，但我会尽快回复——通常几天之内。
+请通过[本仓库维护者](https://github.com/searobbers)提供的私密渠道报告，避免公开发布漏洞详情。附上版本、平台、复现步骤和经过脱敏的最小样本。
 
 ## 这个程序的攻击面
 
 有意保持得很小，知道边界在哪有助于判断什么算漏洞：
 
-- **不联网**，唯一的例外是启动时向 GitHub / Gitee 的 release API 各发一次更新检查（只读，失败静默）。没有账号、没有遥测、不上传任何图像。
+- 启动与手动检查更新只向 GitHub 查询本仓库的正式 Film 版本。检查更新不发送照片或工程。可选模型下载等联网功能独立于应用更新。
 - **不改源文件。** 参数写在源文件旁边的 `.ncproj` 里。
 - **本地文件解析是主要的攻击面。** RAW 解码走 [LibRaw](https://www.libraw.org/)，TIFF/JPEG 与 ICC、`.cube` LUT 由本仓库代码解析。恶意构造的图像文件导致崩溃、越界读写或任意代码执行——这些都算漏洞，请报告。
 - macOS 版为 ad-hoc 签名，未经 Apple 公证；Windows 安装包未做代码签名。这是已知情况（个人项目无开发者证书），不必单独报告。

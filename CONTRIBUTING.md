@@ -20,8 +20,8 @@ English speakers: contributions are welcome in English. Code comments in this re
 以下命令假定原生依赖已构建：
 
 ```bash
-git clone https://github.com/Toshihiko-Lin/Open-Revelare.git
-cd Open-Revelare
+git clone https://github.com/searobbers/Open-Revelare-Film.git
+cd Open-Revelare-Film
 dotnet build -c Release
 dotnet test  -c Release          # 约 10 秒，提 PR 前必须是绿的
 dotnet run --project src/OpenRevelare.Gui -c Release
@@ -87,7 +87,7 @@ feat: 印样可选版面比例与横竖，差额落在页边距上
 
 ## 报告问题
 
-见 [issue 模板](https://github.com/Toshihiko-Lin/Open-Revelare/issues/new/choose)。**颜色相关的问题请务必附源文件和 `.ncproj`**——管线是确定性的，有这两样就一定能复现；没有的话谁也只能猜。
+请提供 Film 版本、系统、复现步骤和预期结果。颜色相关问题可附上有权分享的示例原片和对应的 `.ncproj`，分享前请检查照片、路径与定位信息。
 
 ## 许可
 

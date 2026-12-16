@@ -29,8 +29,7 @@ namespace OpenRevelare.Gui.Services;
 public static class MarkdownView
 {
     private const double BaseSize = 13.0;
-    private static readonly FontFamily Mono =
-        new("Consolas, Cascadia Code, DejaVu Sans Mono, PingFang SC, Microsoft YaHei, monospace");
+    private static FontFamily Mono => UiFonts.Monospace;
 
     /// <summary>
     /// Render markdown into a two-pane view: a clickable table of contents on the left, the

@@ -1,4 +1,4 @@
-# OpenRevelare — 技术原理
+# Open-Revelare-Film — 技术原理
 
 本文档说明负片数字化样本经由何种色彩变换成为正片。操作方法见 [GUIDE.md](GUIDE.md)。
 

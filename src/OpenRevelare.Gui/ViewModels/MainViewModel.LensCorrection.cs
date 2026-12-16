@@ -70,25 +70,32 @@ public partial class MainViewModel
         CommitLiveParams(CurrentFrame);
         var source = CurrentFrame.Params.Clone();
         var targets = Frames.Where(f => !ReferenceEquals(f, CurrentFrame) && (wholeRoll || f.IsSelected)).ToArray();
-        if (source.EmbeddedLens is null && !string.IsNullOrEmpty(source.LensCorrectionOrigin)
-            && targets.Any(f => f.Params.LensfunEnabled || f.Params.EmbeddedLens is not null))
+        if (targets.Any(frame => HasLensSliderConflict(source, frame.Params)))
         {
             StatusText = Loc.T("目标帧的 Lensfun 状态不同，请先统一校正方式再同步滑块。");
             return;
         }
-        if (!TryApplyBatch(targets, p =>
-        {
-            p.DistortionK1 = source.DistortionK1; p.VignetteAmount = source.VignetteAmount;
-            p.VignetteFalloff = source.VignetteFalloff;
-            if (p.EmbeddedLens is null)
-            {
-                p.LensCorrectionOrigin = source.EmbeddedLens is null ? source.LensCorrectionOrigin : "";
-                p.LensCorrectionHasVignette = source.EmbeddedLens is null && source.LensCorrectionHasVignette;
-            }
-        }, CurrentFrame)) return;
+        if (!TryApplyBatch(targets, p => CopyLensSliders(source, p), CurrentFrame)) return;
         StatusText = Loc.F($"已同步当前镜头滑块：{targets.Length} 个目标帧");
         RestartThumbnails();
     }
+
+    private static bool HasLensSliderConflict(FrameParams source, FrameParams target) =>
+        source.EmbeddedLens is null && !string.IsNullOrEmpty(source.LensCorrectionOrigin) &&
+        (target.LensfunEnabled || target.EmbeddedLens is not null);
+
+    private static void CopyLensSliders(FrameParams source, FrameParams target)
+    {
+        target.DistortionK1 = source.DistortionK1;
+        target.VignetteAmount = source.VignetteAmount;
+        target.VignetteFalloff = source.VignetteFalloff;
+        if (target.EmbeddedLens is null)
+        {
+            target.LensCorrectionOrigin = source.EmbeddedLens is null ? source.LensCorrectionOrigin : "";
+            target.LensCorrectionHasVignette = source.EmbeddedLens is null && source.LensCorrectionHasVignette;
+        }
+    }
+
     private Func<string, Task<LensCorrectionEstimate?>> _readLensCorrectionAsync =
         path => Task.Run(() => LensDetectionCache.Get(path).Embedded);
 

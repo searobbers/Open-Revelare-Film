@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
@@ -15,6 +16,9 @@ internal static class CanisterCatalog
 
     internal sealed record Stock(string Id, string Name, Attributes Attrs, string[] Tags, string Notes, string Original)
     {
+        internal bool HasArtwork => !string.IsNullOrEmpty(Original);
+        internal bool Matches(string type, string gauge) => TypeKey == type && Tags.Contains(gauge);
+
         internal string EnglishBrand => Attrs.Manufacturer switch
         {
             "岳CrystalFilm" => "CrystalFilm",
@@ -53,7 +57,26 @@ internal static class CanisterCatalog
         return JsonSerializer.Deserialize<CatalogData>(file, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
     });
 
-    internal static IReadOnlyList<Stock> Stocks => Data.Value.Items;
+    internal static IEnumerable<Stock> Stocks
+    {
+        get
+        {
+            var edits = Settings.Current.FilmStockEdits;
+            foreach (var item in Data.Value.Items)
+                if (!edits.ContainsKey(item.Id)) yield return item;
+            foreach (var stock in edits.Values) yield return stock;
+        }
+    }
+
+    internal static Stock Custom(string name, string type, string gauge) =>
+        new(Guid.NewGuid().ToString("N"), name, new Attributes("", type, null), [gauge], "", "");
+
+    internal static void Save(Stock stock)
+    {
+        // Replace the dictionary as a unit. Previews can read the catalog on a worker thread.
+        Settings.Current.FilmStockEdits = new(Settings.Current.FilmStockEdits) { [stock.Id] = stock };
+        Settings.Save();
+    }
 
     internal static Stock? Find(string? id) => id is null ? null : Stocks.FirstOrDefault(s => s.Id == id);
 
@@ -64,7 +87,13 @@ internal static class CanisterCatalog
     {
         model = model?.Trim() ?? "";
         var linked = Find(libraryId);
-        if (linked is not null) return model.Length == 0 ? linked.DisplayName : WithBrand(model, linked.EnglishBrand);
+        if (linked is not null)
+        {
+            if (model.Length == 0 || linked.MatchesModel(model)) return linked.DisplayName;
+            // Project files keep the stock name they were saved with, even after a catalog edit.
+            if (Settings.Current.FilmStockEdits.ContainsKey(linked.Id)) return model;
+            return WithBrand(model, linked.EnglishBrand);
+        }
         if (model.Length == 0) return model;
 
         // Old projects can have just a typed model. Shared model names such as C200
@@ -87,15 +116,40 @@ internal static class CanisterCatalog
         return $"{brand} {label}";
     }
 
-    internal static Bitmap? LoadArtwork(Stock? stock) => stock is null ? null : LoadCutout(stock).ToBitmap();
+    internal static Bitmap? LoadArtwork(Stock? stock, int? displaySize = null)
+        => stock is { HasArtwork: true } ? LoadCutout(stock, displaySize).ToBitmap() : null;
+
+    // The picker shows the same embedded artwork on every visit. Only keep its
+    // small RGBA cutouts, never the decoded 4K originals or a window-owned bitmap.
+    private static readonly ConcurrentDictionary<string, Cutout> PickerPreviews = new();
+    internal static Cutout PickerPreview(Stock stock)
+        => PickerPreviews.GetOrAdd(Path.GetFileName(stock.Original), static name => ReadCutout(name, 192, false));
+
+    private static readonly Lazy<Cutout> EmptyCanister = new(() => ReadCutout("empty-canister-135.png", 1200, spool: false));
+    internal static Bitmap LoadEmptyCanister() => EmptyCanister.Value.ToBitmap();
+
+    private static readonly Lazy<Cutout> EmptySpool = new(() => ReadCutout("empty-spool-120.png", 1200, true));
+    internal static Bitmap LoadEmptySpool() => EmptySpool.Value.ToBitmap();
 
     internal static Cutout LoadCutout(Stock stock, int? displaySize = null)
+        => ReadCutout(Path.GetFileName(stock.Original), displaySize, false);
+
+    private static Cutout ReadCutout(string name, int? displaySize, bool spool)
     {
-        using var file = Open(Path.GetFileName(stock.Original));
+        using var file = Open(name);
         var options = new DecoderOptions { TargetSize = displaySize is int edge ? new Size(edge, edge) : null };
         using var image = Image.Load<Rgba32>(options, file);
         var pixels = new Rgba32[image.Width * image.Height];
         image.CopyPixelDataTo(pixels);
+        // The empty spool has a white opening through its centre, disconnected
+        // from the backdrop. Its black plastic has no white label to protect.
+        if (spool)
+            for (int i = 0; i < pixels.Length; i++)
+            {
+                ref var p = ref pixels[i];
+                int light = Math.Min(p.R, Math.Min(p.G, p.B));
+                p.A = (byte)Math.Clamp((227 - light) * 6, 0, 255);
+            }
         return RenderCutout(pixels, image.Width, image.Height);
     }
 

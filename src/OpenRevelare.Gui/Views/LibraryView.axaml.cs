@@ -1,21 +1,31 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using Avalonia;
+using Avalonia.Animation;
+using Avalonia.Animation.Easings;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Data.Converters;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using OpenRevelare.Gui.Controls;
 using OpenRevelare.Gui.Services;
 using OpenRevelare.Gui.ViewModels;
 
 namespace OpenRevelare.Gui.Views;
 
 /// <summary>
-/// The roll wall. Card interactions only — every consequence (opening a roll, switching back to
-/// 修片) is raised as <see cref="OpenRequested"/> and carried out by the window, which is the one
-/// that owns both modules.
+/// The roll wall and its filters. The window handles switching to 修片 through <see cref="OpenRequested"/>.
 /// </summary>
 public partial class LibraryView : UserControl
 {
+    public static readonly FuncMultiValueConverter<double, double> StripWidth = new(values =>
+    {
+        double[] dimensions = values.ToArray();
+        return dimensions.Length == 2 ? dimensions[0] * dimensions[1] / FilmIndexCover.ReferenceWidth : 0;
+    });
+
     public static readonly StyledProperty<double> RollPreviewHeightProperty =
         AvaloniaProperty.Register<LibraryView, double>(nameof(RollPreviewHeight), 150);
 
@@ -25,20 +35,32 @@ public partial class LibraryView : UserControl
         set => SetValue(RollPreviewHeightProperty, value);
     }
 
-    private bool _compactFilters;
+    private readonly Transitions _searchWidthTransitions =
+    [
+        new DoubleTransition
+        {
+            Property = WidthProperty,
+            Duration = TimeSpan.FromMilliseconds(220),
+            Easing = new CubicEaseOut(),
+        },
+    ];
+    private readonly Transitions _searchOutlineTransitions =
+    [
+        new DoubleTransition
+        {
+            Property = OpacityProperty,
+            Duration = TimeSpan.FromMilliseconds(180),
+            Easing = new CubicEaseOut(),
+        },
+    ];
+    private bool _searchExpanded;
 
     public LibraryView()
     {
         InitializeComponent();
-        SizeChanged += (_, e) =>
+        SearchSlot.SizeChanged += (_, _) =>
         {
-            bool compact = e.NewSize.Width < 940;
-            if (compact == _compactFilters) return;
-            _compactFilters = compact;
-            LibraryLayout.ColumnDefinitions[0].Width = new GridLength(compact ? 0 : 248);
-            Grid.SetColumnSpan(FiltersPane, compact ? 2 : 1);
-            FiltersButton.IsVisible = compact;
-            UpdateFilterVisibility();
+            if (_searchExpanded) SearchReveal.Width = ExpandedSearchWidth;
         };
         RollWallScroll.SizeChanged += (_, _) =>
         {
@@ -55,34 +77,46 @@ public partial class LibraryView : UserControl
     public event Func<Task>? NewRollRequested;
 
     private LibraryViewModel? Vm => DataContext as LibraryViewModel;
+    private double ExpandedSearchWidth => Math.Max(SearchSlot.Bounds.Width, LibrarySearchButton.Width);
 
-    private void OnToggleFiltersClick(object? sender, RoutedEventArgs e) => UpdateFilterVisibility();
+    private void OnSearchPointerEntered(object? sender, PointerEventArgs e) => SetSearchExpanded(true);
 
-    private void UpdateFilterVisibility()
+    private void OnSearchPointerExited(object? sender, PointerEventArgs e) => CloseSearch(NavigationMethod.Pointer);
+
+    private void OnSearchLostFocus(object? sender, RoutedEventArgs e)
     {
-        FilterBackdrop.IsVisible = _compactFilters && FiltersButton.IsChecked == true;
-        FiltersPane.IsVisible = !_compactFilters || FilterBackdrop.IsVisible;
-        RollWallScroll.IsEnabled = NoResults.IsEnabled = !FilterBackdrop.IsVisible;
+        if (!SearchReveal.IsPointerOver) SetSearchExpanded(false);
     }
 
-    private void CloseCompactFilters()
+    private void OnSearchClick(object? sender, RoutedEventArgs e)
     {
-        FiltersButton.IsChecked = false;
-        UpdateFilterVisibility();
-        FiltersButton.Focus();
+        SetSearchExpanded(true);
+        RollSearchBox.Focus();
     }
 
-    private void OnFilterBackdropPressed(object? sender, PointerPressedEventArgs e)
+    private void SetSearchExpanded(bool expanded)
     {
-        CloseCompactFilters();
-        e.Handled = true;
+        if (_searchExpanded == expanded) return;
+        _searchExpanded = expanded;
+        bool reduceMotion = SegmentedTrack.ReduceMotion();
+        SearchReveal.Transitions = reduceMotion ? null : _searchWidthTransitions;
+        SearchOutline.Transitions = reduceMotion ? null : _searchOutlineTransitions;
+        SearchReveal.Width = expanded ? ExpandedSearchWidth : LibrarySearchButton.Width;
+        SearchOutline.Opacity = expanded ? 1 : 0;
+        RollSearchBox.IsHitTestVisible = RollSearchBox.Focusable = expanded;
+    }
+
+    private void CloseSearch(NavigationMethod navigationMethod)
+    {
+        if (RollSearchBox.IsFocused) LibrarySearchButton.Focus(navigationMethod);
+        SetSearchExpanded(false);
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
-        if (!e.Handled && e.Key == Key.Escape && FilterBackdrop.IsVisible)
+        if (!e.Handled && e.Key == Key.Escape && _searchExpanded)
         {
-            CloseCompactFilters();
+            CloseSearch(NavigationMethod.Tab);
             e.Handled = true;
         }
         base.OnKeyDown(e);
@@ -93,6 +127,24 @@ public partial class LibraryView : UserControl
 
     private void OnSortDirectionClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
         => Vm?.ToggleSortDirection();
+
+    private void OnSortMenuOpening(object? sender, CancelEventArgs e)
+    {
+        if (sender is not ContextMenu menu || Vm is not { } vm) return;
+        menu.Items.Clear();
+        foreach (var option in vm.SortOptions)
+        {
+            var item = new MenuItem
+            {
+                Header = option.Name,
+                ToggleType = MenuItemToggleType.Radio,
+                GroupName = "RollSort",
+                IsChecked = option == vm.SelectedSort,
+            };
+            item.Click += (_, _) => vm.SelectedSort = option;
+            menu.Items.Add(item);
+        }
+    }
 
     /// <summary>The card a menu item or gesture came from — every handler needs it, and the
     /// context menu's DataContext is the card itself.</summary>
@@ -204,7 +256,7 @@ public partial class LibraryView : UserControl
             AllowMultiple = false,
             FileTypeFilter = new[]
             {
-                new FilePickerFileType(Loc.T("OpenRevelare 工程 (.ncproj)")) { Patterns = new[] { "*.ncproj" } },
+                new FilePickerFileType(Loc.T("Open-Revelare-Film 工程 (.ncproj)")) { Patterns = new[] { "*.ncproj" } },
             },
         });
         if (files.FirstOrDefault()?.TryGetLocalPath() is not { } path) return;

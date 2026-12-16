@@ -7,7 +7,7 @@ using OpenRevelare.Core;
 namespace OpenRevelare.Gui.Services;
 
 // Interchange format from PURENeg src/review.cjs, writeTrainingPack (MIT).
-// OpenRevelare edits pixels rather than excluding region IDs: removals are erasures.
+// Open-Revelare-Film edits pixels rather than excluding region IDs: removals are erasures.
 internal static class PureNegTrainingPack
 {
     internal sealed record Labels(bool Clean = false, bool Test = false);
@@ -129,7 +129,7 @@ internal static class PureNegTrainingPack
             }
             var pack = new
             {
-                schema = "pureneg-training-pack", version = 1, app = "OpenRevelare " + AppInfo.Version,
+                schema = "pureneg-training-pack", version = 1, app = "Open-Revelare-Film " + AppInfo.Version,
                 createdAt = DateTimeOffset.UtcNow, sourceName = "source.tiff", width = final.Width, height = final.Height,
                 depth = 16, channels = 3, sourceSha256 = hash,
                 detectionSettings = review.TrainingMetadata?.GetProperty("settings"),

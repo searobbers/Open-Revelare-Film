@@ -208,6 +208,7 @@ public sealed class TiffInputDetectorTests
     [InlineData("SilverFast 8")]
     [InlineData("EPSON Scan 2")]
     [InlineData("OpenRevelare")]
+    [InlineData("Open-Revelare-Film")]
     public void A_known_writer_answers_for_its_own_untagged_output(string software)
     {
         string path = WriteTiff(configure: tif => tif.SetField(TiffTag.SOFTWARE, software));

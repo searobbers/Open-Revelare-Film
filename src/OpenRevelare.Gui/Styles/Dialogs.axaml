@@ -1,6 +1,14 @@
 <Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ctl="using:OpenRevelare.Gui.Controls">
-    <!-- Shared with the editing workbench. Native window chrome remains platform owned. -->
+    <!-- Every action, including the first visible one, has the same row geometry. -->
+    <Style Selector="ctl|DialogActionsPanel > Button">
+        <Setter Property="Margin" Value="8,8,0,0" />
+        <Setter Property="MinWidth" Value="76" />
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
     <Style Selector="Window.dialog">
         <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
         <Setter Property="FontSize" Value="13" />
@@ -30,6 +38,35 @@
         <Setter Property="Foreground" Value="{DynamicResource TextDimBrush}" />
         <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
+    <Style Selector="Window.syncDialog TextBlock.dialogTitle">
+        <Setter Property="Margin" Value="0" />
+    </Style>
+    <Style Selector="Window.syncDialog TextBlock.dialogNote">
+        <Setter Property="Margin" Value="0" />
+    </Style>
+    <Style Selector="Button.syncApply, Button.deviceAction">
+        <Setter Property="Background" Value="White" />
+        <Setter Property="Foreground" Value="Black" />
+    </Style>
+    <Style Selector="Button.syncApply:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                     Button.syncApply:pressed /template/ ContentPresenter#PART_ContentPresenter,
+                     Button.deviceAction:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                     Button.deviceAction:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="White" />
+        <Setter Property="Foreground" Value="Black" />
+    </Style>
+    <Style Selector="Button.syncApply:focus-visible /template/ ContentPresenter#PART_ContentPresenter,
+                     Button.deviceAction:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="White" />
+        <Setter Property="BorderBrush" Value="{DynamicResource FocusBrush}" />
+    </Style>
+    <Style Selector="CheckBox.syncOption:checked /template/ Border#NormalRectangle">
+        <Setter Property="Background" Value="White" />
+        <Setter Property="BorderBrush" Value="White" />
+    </Style>
+    <Style Selector="CheckBox.syncOption:checked /template/ Path#CheckGlyph">
+        <Setter Property="Fill" Value="Black" />
+    </Style>
     <Style Selector="Window.dialog TextBlock.sectionHead">
         <Setter Property="FontSize" Value="13" />
         <Setter Property="FontWeight" Value="SemiBold" />
@@ -49,10 +86,23 @@
         <Setter Property="CornerRadius" Value="6" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     </Style>
-    <Style Selector="Window.dialog ListBox.preferencesNav ListBoxItem:selected">
-        <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
-        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
-        <Setter Property="FontWeight" Value="SemiBold" />
+    <Style Selector="ListBox.preferencesNav ListBoxItem:selected, ListBox.preferencesNav ListBoxItem:selected TextBlock">
+        <Setter Property="TextElement.Foreground" Value="Black" />
+        <Setter Property="TextElement.FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="ListBox.preferencesNav ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter,
+                     ListBox.preferencesNav ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                     ListBox.preferencesNav ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="White" />
+        <Setter Property="Foreground" Value="Black" />
+    </Style>
+    <Style Selector="TabStrip.preferenceSegments TabStripItem">
+        <Setter Property="MinHeight" Value="28" />
+        <Setter Property="Padding" Value="4,3" />
+    </Style>
+    <Style Selector="Window.preferencesDialog TextBox">
+        <Setter Property="SelectionBrush" Value="White" />
+        <Setter Property="SelectionForegroundBrush" Value="Black" />
     </Style>
     <Style Selector="Window.dialog Border.preferenceCard">
         <Setter Property="Background" Value="{DynamicResource Panel2Brush}" />
@@ -76,12 +126,25 @@
         <Setter Property="BorderBrush" Value="{DynamicResource BorderSoftBrush}" />
         <Setter Property="BorderThickness" Value="0,1,0,0" />
     </Style>
-    <Style Selector="FlyoutPresenter.rollDateFlyout">
-        <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
+    <Style Selector="Border.rollInfoSurface">
+        <Setter Property="Background" Value="{DynamicResource BgBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource BorderSoftBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="{DynamicResource RadiusLg}" />
-        <Setter Property="Padding" Value="8" />
+    </Style>
+    <Style Selector="Border.rollInfoSurface Button, Border.rollInfoSurface TextBox">
+        <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.rollInfoSurface Button:not(:focus-visible) /template/ ContentPresenter#PART_ContentPresenter,
+                     Border.rollInfoSurface TextBox:not(:focus-visible) /template/ Border#PART_BorderElement">
+        <Setter Property="Border.BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="FlyoutPresenter.rollDateFlyout">
+        <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="{DynamicResource RadiusLg}" />
+        <Setter Property="Padding" Value="10" />
     </Style>
     <Style Selector="Calendar.rollDateCalendar">
         <Setter Property="Background" Value="Transparent" />
@@ -89,9 +152,42 @@
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
     </Style>
-    <Style Selector="Calendar.rollDateCalendar CalendarDayButton">
+    <Style Selector="Calendar.rollDateCalendar CalendarItem">
+        <Setter Property="DayTitleTemplate">
+            <Template x:DataType="x:String">
+                <TextBlock Text="{Binding}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           FontSize="{DynamicResource FontXs}" Foreground="{DynamicResource TextDimBrush}" />
+            </Template>
+        </Setter>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Grid Width="252" Height="258" RowDefinitions="30,6,*">
+                    <Grid ColumnDefinitions="*,Auto,Auto">
+                        <Button Name="PART_HeaderButton" Classes="quiet" HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Left" Padding="7,0" BorderBrush="Transparent" FontWeight="SemiBold" />
+                        <Button Name="PART_PreviousButton" Grid.Column="1" Classes="functionButton">
+                            <ctl:Icon Data="{StaticResource IcoChevron}" RenderTransform="rotate(180deg)" />
+                        </Button>
+                        <Button Name="PART_NextButton" Grid.Column="2" Classes="functionButton">
+                            <ctl:Icon Data="{StaticResource IcoChevron}" />
+                        </Button>
+                    </Grid>
+                    <Grid Name="PART_MonthView" Grid.Row="2" IsVisible="False"
+                          RowDefinitions="30,*,*,*,*,*,*" ColumnDefinitions="*,*,*,*,*,*,*" />
+                    <Grid Name="PART_YearView" Grid.Row="2" IsVisible="False"
+                          RowDefinitions="*,*,*" ColumnDefinitions="*,*,*,*" />
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Calendar.rollDateCalendar CalendarDayButton, Calendar.rollDateCalendar CalendarButton">
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Background" Value="Transparent" />
         <Setter Property="FontSize" Value="{DynamicResource FontSm}" />
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    </Style>
+    <Style Selector="Calendar.rollDateCalendar CalendarDayButton">
         <Setter Property="ContentTemplate">
             <DataTemplate x:CompileBindings="False">
                 <TextBlock Text="{Binding}" Foreground="{Binding $parent[CalendarDayButton].Foreground}" />
@@ -99,26 +195,42 @@
         </Setter>
     </Style>
     <Style Selector="Calendar.rollDateCalendar CalendarDayButton /template/ Border#Root,
-                     Calendar.rollDateCalendar CalendarDayButton /template/ Border#Border">
+                     Calendar.rollDateCalendar CalendarButton /template/ Border#Root,
+                     Calendar.rollDateCalendar CalendarDayButton /template/ Border#Border,
+                     Calendar.rollDateCalendar CalendarButton /template/ Border#Border">
         <Setter Property="CornerRadius" Value="{DynamicResource RadiusMd}" />
+    </Style>
+    <Style Selector="Calendar.rollDateCalendar CalendarDayButton /template/ Border#Border,
+                     Calendar.rollDateCalendar CalendarButton /template/ Border#Border">
+        <Setter Property="BorderThickness" Value="0" />
     </Style>
     <Style Selector="Calendar.rollDateCalendar CalendarDayButton:today /template/ Border#Root">
         <Setter Property="Background" Value="{DynamicResource Panel2Brush}" />
     </Style>
-    <Style Selector="Calendar.rollDateCalendar CalendarDayButton:inactive /template/ Border#Root">
+    <Style Selector="Calendar.rollDateCalendar CalendarDayButton:inactive /template/ Border#Root,
+                     Calendar.rollDateCalendar CalendarButton:inactive /template/ Border#Root">
         <Setter Property="Background" Value="Transparent" />
     </Style>
     <Style Selector="Calendar.rollDateCalendar CalendarDayButton:inactive">
         <Setter Property="Foreground" Value="{DynamicResource TextMuteBrush}" />
     </Style>
-    <Style Selector="Calendar.rollDateCalendar CalendarDayButton:selected /template/ Border#Root">
-        <Setter Property="Background" Value="{DynamicResource PrimaryBrush}" />
+    <Style Selector="Calendar.rollDateCalendar CalendarButton:inactive /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Foreground" Value="{DynamicResource TextMuteBrush}" />
     </Style>
-    <Style Selector="Calendar.rollDateCalendar CalendarDayButton:selected /template/ Border#Border">
-        <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
+    <Style Selector="Calendar.rollDateCalendar CalendarDayButton:pointerover /template/ Border#Root,
+                     Calendar.rollDateCalendar CalendarButton:pointerover /template/ Border#Root">
+        <Setter Property="Background" Value="{DynamicResource HoverSoftBrush}" />
     </Style>
-    <Style Selector="Calendar.rollDateCalendar CalendarDayButton:selected">
-        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Style Selector="Calendar.rollDateCalendar CalendarDayButton:selected /template/ Border#Root,
+                     Calendar.rollDateCalendar CalendarButton:selected /template/ Border#Root,
+                     Calendar.rollDateCalendar CalendarDayButton:selected:pointerover /template/ Border#Root,
+                     Calendar.rollDateCalendar CalendarButton:selected:pointerover /template/ Border#Root">
+        <Setter Property="Background" Value="White" />
+    </Style>
+    <Style Selector="Calendar.rollDateCalendar CalendarDayButton:selected,
+                     Calendar.rollDateCalendar CalendarButton:selected /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="TextElement.Foreground" Value="Black" />
+        <Setter Property="TextElement.FontWeight" Value="SemiBold" />
     </Style>
     <Style Selector="ListBox.pickerResults">
         <Setter Property="Background" Value="Transparent" />
@@ -142,24 +254,11 @@
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="BorderBrush" Value="{DynamicResource FocusBrush}" />
     </Style>
-    <Style Selector="ctl|SegmentedTrack.canisterTrack">
-        <Setter Property="IndicatorBrush" Value="{DynamicResource CanisterSelectedBrush}" />
-    </Style>
     <Style Selector="Button.canisterSegment">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource TextDimBrush}" />
         <Setter Property="CornerRadius" Value="6" />
-    </Style>
-    <Style Selector="Button.canisterSegment.selected">
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{DynamicResource CanisterSelectedTextBrush}" />
-    </Style>
-    <Style Selector="Button.canisterSegment.selected:pointerover /template/ ContentPresenter#PART_ContentPresenter,
-                     Button.canisterSegment.selected:pressed /template/ ContentPresenter#PART_ContentPresenter,
-                     Button.canisterSegment.selected:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{DynamicResource CanisterSelectedTextBrush}" />
     </Style>
     <Style Selector="CheckBox:checked /template/ Border#NormalRectangle">
         <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
@@ -167,6 +266,17 @@
     </Style>
     <Style Selector="CheckBox:checked /template/ Path#CheckGlyph">
         <Setter Property="Fill" Value="{DynamicResource AccentFgBrush}" />
+    </Style>
+    <Style Selector="Window.preferencesDialog CheckBox:checked /template/ Border#NormalRectangle,
+                     Window.preferencesDialog CheckBox:checked:pointerover /template/ Border#NormalRectangle,
+                     Window.preferencesDialog CheckBox:checked:pressed /template/ Border#NormalRectangle">
+        <Setter Property="Background" Value="White" />
+        <Setter Property="BorderBrush" Value="White" />
+    </Style>
+    <Style Selector="Window.preferencesDialog CheckBox:checked /template/ Path#CheckGlyph,
+                     Window.preferencesDialog CheckBox:checked:pointerover /template/ Path#CheckGlyph,
+                     Window.preferencesDialog CheckBox:checked:pressed /template/ Path#CheckGlyph">
+        <Setter Property="Fill" Value="Black" />
     </Style>
     <Style Selector="RadioButton:checked /template/ Ellipse#CheckOuterEllipse">
         <Setter Property="Fill" Value="{DynamicResource AccentBrush}" />

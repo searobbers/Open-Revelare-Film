@@ -1,7 +1,7 @@
 name: release
 
 # 打 tag 就出三个平台四个包（mac 分 arm64 / Intel），收进一个 draft release 里等人工写说明后再发布。
-#   git tag v1.0.0 && git push origin v1.0.0
+#   git tag film-v1.1.0 && git push film film-v1.1.0
 # 也可以在 Actions 页面手动跑（workflow_dispatch），那种情况下只上传构建产物、不建 release。
 #
 # 原生依赖复用 main 预热的缓存，源码或 runner 镜像改变时自动重编。
@@ -9,7 +9,7 @@ name: release
 
 on:
   push:
-    tags: ['v*']
+    tags: ['film-v*']
   workflow_dispatch:
 
 permissions:
@@ -53,7 +53,7 @@ jobs:
           [ "$installer_version" = "$version" ] || {
             echo "::error::Windows installer ($installer_version) 与 csproj ($version) 不一致"; exit 1; }
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
-            tag="${GITHUB_REF_NAME#v}"
+            tag="${GITHUB_REF_NAME#film-v}"
             [ "$tag" = "$version" ] || {
               echo "::error::tag ($tag) 与 csproj 的 <Version> ($version) 不一致"; exit 1; }
           fi
@@ -109,7 +109,7 @@ jobs:
       - name: Windows installer contents check
         shell: pwsh
         run: |
-          $setups = @(Get-ChildItem -LiteralPath installer -Filter "OpenRevelare-*-setup.exe" -File)
+          $setups = @(Get-ChildItem -LiteralPath installer -Filter "Open-Revelare-Film-*-setup.exe" -File)
           if ($setups.Count -ne 1) { throw "Expected exactly one Windows setup, got $($setups.Count)" }
           $installed = Join-Path $env:RUNNER_TEMP "openrevelare-installed"
           $arguments = @(
@@ -121,7 +121,7 @@ jobs:
           if ($setup.ExitCode -ne 0) { throw "Silent setup failed ($($setup.ExitCode))" }
           ./packaging/windows/verify-win32-presenter.ps1 -Directory $installed -RepositoryRoot $PWD
           ./packaging/windows/smoke-win32-presenter.ps1 -Directory $installed
-          if (-not (Test-Path -LiteralPath (Join-Path $installed "OpenRevelare.exe"))) { throw "Installed app executable is missing" }
+          if (-not (Test-Path -LiteralPath (Join-Path $installed "Open-Revelare-Film.exe"))) { throw "Installed app executable is missing" }
           if (-not (Test-Path -LiteralPath (Join-Path $installed "lcms2.dll"))) { throw "Installed Little CMS is missing" }
           if (-not (Test-Path -LiteralPath (Join-Path $installed "lcms2.manifest.json"))) { throw "Installed Little CMS manifest is missing" }
           python packaging/ci/verify-optional-models.py $installed --rid win-x64
@@ -202,10 +202,6 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
-      - name: 图标矢量渲染依赖
-        # librsvg 只为把 app.svg 渲成 1024 母版；没有它脚本会拿 512 的 png 放大，
-        # @2x 那两档会糊一点。装它约 30 秒，值。
-        run: brew install librsvg
       # HDR/EDR 预览的原生半边。产物与 libraw 同路：native/osx-<arch>/*.dylib → publish →
       # Contents/MacOS。缺了它程序照跑，只是预览退回 Avalonia 的 SDR 位图，徽章报 emergency ——
       # 正是 2026-09-13 之前每个 mac 发布件的实际状态。运行时行为（D-012 / D-026 四项）
@@ -235,27 +231,27 @@ jobs:
         run: ./packaging/macos/build-app.sh --no-publish --dmg
       - name: .app 装配自检
         run: |
-          python3 packaging/ci/verify-optional-models.py publish/OpenRevelare.app/Contents/MacOS --rid ${{ matrix.rid }}
-          test -f publish/OpenRevelare.app/Contents/MacOS/liblcms2.2.dylib || { echo ".app 缺 app-owned Little CMS"; exit 1; }
-          test -f publish/OpenRevelare.app/Contents/MacOS/liblcms2.dylib || { echo ".app 缺 Little CMS loader alias"; exit 1; }
-          test -f publish/OpenRevelare.app/Contents/MacOS/lcms2.manifest.json || { echo ".app 缺 Little CMS manifest"; exit 1; }
+          python3 packaging/ci/verify-optional-models.py publish/Open-Revelare-Film.app/Contents/MacOS --rid ${{ matrix.rid }}
+          test -f publish/Open-Revelare-Film.app/Contents/MacOS/liblcms2.2.dylib || { echo ".app 缺 app-owned Little CMS"; exit 1; }
+          test -f publish/Open-Revelare-Film.app/Contents/MacOS/liblcms2.dylib || { echo ".app 缺 Little CMS loader alias"; exit 1; }
+          test -f publish/Open-Revelare-Film.app/Contents/MacOS/lcms2.manifest.json || { echo ".app 缺 Little CMS manifest"; exit 1; }
           # build-app.sh 会补 ad-hoc 签名，因此 app 内 Mach-O 的整文件 hash 合法地不同于
           # 签名前的 native 文件；上一个步骤已在签名前做过逐字节比较，这里验证签名与 ID。
-          codesign -v publish/OpenRevelare.app/Contents/MacOS/liblcms2.2.dylib
-          otool -D publish/OpenRevelare.app/Contents/MacOS/liblcms2.2.dylib | grep -F '@loader_path/liblcms2.2.dylib'
-          P=publish/OpenRevelare.app/Contents/MacOS/libOpenRevelare.Presentation.MacOS.Native.dylib
+          codesign -v publish/Open-Revelare-Film.app/Contents/MacOS/liblcms2.2.dylib
+          otool -D publish/Open-Revelare-Film.app/Contents/MacOS/liblcms2.2.dylib | grep -F '@loader_path/liblcms2.2.dylib'
+          P=publish/Open-Revelare-Film.app/Contents/MacOS/libOpenRevelare.Presentation.MacOS.Native.dylib
           test -f "$P" || { echo ".app 缺 macOS presenter 垫片"; exit 1; }
           codesign -v "$P"
           otool -D "$P" | grep -F '@loader_path/libOpenRevelare.Presentation.MacOS.Native.dylib'
           # 架构闸门：进包的每个 Mach-O 都得是本格的架构，dmg 名字也得带对（客户端更新器按
           # 文件名里的 arm64 / x86_64 挑包，见 Updater.PlatformAssetUrl）。
-          for f in publish/OpenRevelare.app/Contents/MacOS/OpenRevelare \
-                   publish/OpenRevelare.app/Contents/MacOS/libOpenRevelare.Raw.Native.dylib \
-                   publish/OpenRevelare.app/Contents/MacOS/liblcms2.2.dylib "$P"; do
+          for f in publish/Open-Revelare-Film.app/Contents/MacOS/Open-Revelare-Film \
+                   publish/Open-Revelare-Film.app/Contents/MacOS/libOpenRevelare.Raw.Native.dylib \
+                   publish/Open-Revelare-Film.app/Contents/MacOS/liblcms2.2.dylib "$P"; do
             lipo -archs "$f" | tr ' ' '\n' | grep -qx '${{ matrix.arch }}' \
               || { echo "$f 的架构是 [$(lipo -archs "$f")]，不是 ${{ matrix.arch }}"; exit 1; }
           done
-          ls installer/OpenRevelare-*-${{ matrix.arch }}.dmg
+          ls installer/Open-Revelare-Film-*-${{ matrix.arch }}.dmg
       - uses: actions/upload-artifact@v4
         with:
           name: macos-${{ matrix.arch }}
@@ -279,12 +275,12 @@ jobs:
           find dist -type f | sort
           # 正文用 --notes-file 而不是 --notes：内容里有反引号、引号和换行，
           # 塞进命令行迟早被 shell 或 YAML 咬一口（已经咬过一次）。
-          awk -v heading="## v$V（" '
+          awk -v heading="## film-v$V（" '
             index($0, heading) == 1 { found = 1; next }
             found && /^## / { exit }
             found { print }
           ' CHANGELOG.md > notes.md
-          test -s notes.md || { echo "::error::CHANGELOG.md 缺少 v$V 的发布说明"; exit 1; }
+          test -s notes.md || { echo "::error::CHANGELOG.md 缺少 film-v$V 的发布说明"; exit 1; }
           cat >> notes.md <<'MD'
 
           ---
@@ -296,22 +292,22 @@ jobs:
           本软件未经 Apple 公证，系统会提示「已损坏」或「无法验证开发者」——**不是文件损坏**。
           拖进「应用程序」后任选一种：
 
-          1. 终端执行 `xattr -dr com.apple.quarantine /Applications/OpenRevelare.app`
+          1. 终端执行 `xattr -dr com.apple.quarantine /Applications/Open-Revelare-Film.app`
           2. 双击一次被拦后 → 系统设置 → 隐私与安全性 → 「仍要打开」
 
           （macOS 15 起「右键 → 打开」这个入口已被 Apple 取消，请用上面两条。）
           MD
-          # draft：网盘镜像链接要人工补，version.json 也得等链接定了才能推。
+          # 发布前核对各平台安装包。
           mapfile -t assets < <(find dist -type f | sort)
-          existing=$(gh release view "v$V" --repo "$GITHUB_REPOSITORY" \
+          existing=$(gh release view "film-v$V" --repo "$GITHUB_REPOSITORY" \
             --json isDraft --jq .isDraft 2>/dev/null || true)
           if [ -n "$existing" ]; then
             [ "$existing" = "true" ] || {
               echo "::error::v$V 已发布，不能用草稿构建覆盖"; exit 1; }
-            gh release upload "v$V" --repo "$GITHUB_REPOSITORY" --clobber "${assets[@]}"
-            gh release edit "v$V" --repo "$GITHUB_REPOSITORY" \
-              --title "OpenRevelare v$V" --notes-file notes.md
+            gh release upload "film-v$V" --repo "$GITHUB_REPOSITORY" --clobber "${assets[@]}"
+            gh release edit "film-v$V" --repo "$GITHUB_REPOSITORY" \
+              --title "Open-Revelare-Film v$V" --notes-file notes.md
           else
-            gh release create "v$V" --repo "$GITHUB_REPOSITORY" --draft \
-              --title "OpenRevelare v$V" --notes-file notes.md "${assets[@]}"
+            gh release create "film-v$V" --repo "$GITHUB_REPOSITORY" --draft \
+              --title "Open-Revelare-Film v$V" --notes-file notes.md "${assets[@]}"
           fi

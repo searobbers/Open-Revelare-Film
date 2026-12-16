@@ -11,8 +11,21 @@ public partial class MainWindow
 {
     private (int Mode, bool Rail)? _workspaceLayout;
     private bool _compactFilmRail;
-    private bool? _shortWorkspace;
-    private bool _analysisBeforeShort = true;
+
+    private void UpdateInspectorTabGeometry()
+    {
+        var reference = CreateRollButton.Bounds.Size;
+        double stripWidth = InspectorTabs.Bounds.Width;
+        if (reference.Width <= 0 || reference.Height <= 0 || stripWidth <= 0 || InspectorTabs.Items.Count == 0)
+            return;
+
+        double scale = stripWidth / InspectorTabs.Items.Count / reference.Width;
+        double radius = CreateRollButton.CornerRadius.TopLeft * scale;
+        InspectorTabs.Height = reference.Height * scale;
+        InspectorTabs.CornerRadius = new CornerRadius(radius);
+        InspectorTabsTrack.IndicatorCornerRadius = InspectorTabs.CornerRadius;
+        InspectorTabsTrack.CornerRadius = new CornerRadius(radius + InspectorTabsTrack.Padding.Left);
+    }
 
     private void OnNavigationToolbarPointerPressed(object? sender, PointerPressedEventArgs e)
     {
@@ -33,20 +46,30 @@ public partial class MainWindow
         UpdateWorkspaceLayout();
     }
 
+    private void UpdatePreviewToolbarLayout()
+    {
+        // Only one tool expands at a time. Reserve space for the other tool's clear button too.
+        double toolWidth = 288 + Math.Max(CropToolbarExpandedWidth, SplitToolbarExpandedWidth)
+            + ToolbarToolAppliedWidth + 34 + (CompactFilmRailButton.IsVisible ? 90 : 0);
+        double available = PreviewWorkspace.Bounds.Width - PreviewToolbar.Padding.Left - PreviewToolbar.Padding.Right;
+        bool wrapCrop = available < toolWidth;
+        PreviewToolArea.ColumnDefinitions[0].Width = wrapCrop ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
+        Grid.SetColumn(CropSyncTools, wrapCrop ? 0 : 1);
+        Grid.SetRow(CropSyncTools, wrapCrop ? 1 : 0);
+        CropSyncTools.Margin = wrapCrop ? new Thickness(0, 2, 0, 0) : default;
+
+    }
+
     private void UpdateWorkspaceLayout()
     {
         double width = Bounds.Width > 0 ? Bounds.Width : Width;
         bool shortWindow = (Bounds.Height > 0 ? Bounds.Height : Height) < 650;
-        if (_shortWorkspace != shortWindow)
-        {
-            if (shortWindow) { _analysisBeforeShort = AnalysisExpander.IsExpanded; AnalysisExpander.IsExpanded = false; }
-            else if (_shortWorkspace == true) AnalysisExpander.IsExpanded = _analysisBeforeShort;
-            _shortWorkspace = shortWindow;
-        }
+        AnalysisPlotViewport.Height = shortWindow ? 112 : 188;
         int mode = width < 1000 ? 0 : width < 1240 ? 1 : 2;
         bool rail = mode != 0 || _compactFilmRail;
         CompactFilmRailButton.IsVisible = mode == 0;
         CompactFilmRailButton.IsChecked = _compactFilmRail;
+        UpdatePreviewToolbarLayout();
         FilmRail.IsVisible = rail && Vm?.HasImage == true;
         FilmRailSplitter.IsVisible = rail;
         if (_workspaceLayout == (mode, rail)) return;

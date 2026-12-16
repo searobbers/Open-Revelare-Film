@@ -87,7 +87,7 @@ public sealed class LittleCmsEngine : IColorManagementEngine
         {
             throw new ColorManagementException(
                 $"Unsupported LittleCMS native version {FormatEncodedVersion(encodedVersion)} " +
-                $"(encoded {encodedVersion}); OpenRevelare requires {RequiredRelease} " +
+                $"(encoded {encodedVersion}); Open-Revelare-Film requires {RequiredRelease} " +
                 $"(encoded {LittleCmsNative.RequiredEncodedVersion}).");
         }
 

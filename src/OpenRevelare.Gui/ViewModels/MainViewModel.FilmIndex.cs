@@ -53,16 +53,10 @@ public partial class MainViewModel
             throw new IOException(decodeFailure.Message, decodeFailure);
         using var composed = FilmIndexCover.Compose(photos, notes, roll.Id, SheetStore.MaxLong);
         ImageBuffer sheet = SheetComposer.ToBuffer(composed);
-        int[] selected = FilmIndexCover.PickPreviewFrames(Enumerable.Range(0, photos.Length)
-            .Where(i => photos[i] is not null), roll.Id);
-        using var strip = FilmIndexCover.ComposePreview(photos, selected, notes, roll.Id, photos.Length, SheetStore.PreviewWidth);
-        using var previewStream = new MemoryStream();
-        strip.Save(previewStream);
-        byte[] previewPng = previewStream.ToArray();
         await Task.Run(() =>
         {
             sources.RequireCurrent();
-            SheetStore.Save(roll.Id, sheet, previewPng, notes.Format);
+            SheetStore.Save(roll.Id, sheet, photos, notes.Format);
         });
         await Library.RefreshCoverAsync(roll.Id);
         return true;

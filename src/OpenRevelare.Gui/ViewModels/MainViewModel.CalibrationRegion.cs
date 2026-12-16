@@ -85,6 +85,16 @@ public partial class MainViewModel
         StatusText = Loc.T(selection.HasValue ? "已设置整卷校色区域" : "已清除整卷校色区域");
     }
 
+    // A committed composition replaces the shared sampling box. Clear the
+    // tracked overrides too, otherwise reopening a project can resurrect it.
+    private void UseComposedFrameForCalibration()
+    {
+        ShowCalibrationRegion = false;
+        _frameCalibrationRegion = null;
+        foreach (var frame in Frames) frame.Params.CalibrationRegion = null;
+        RestoreCalibrationRegion(null);
+    }
+
     private void RestoreCalibrationRegion((double X, double Y, double W, double H)? selection, int? appliedPercent = null)
     {
         _rollCalibrationRegion = selection;

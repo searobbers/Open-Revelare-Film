@@ -1,32 +1,69 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:i18n="using:OpenRevelare.Gui.Markup"
-        xmlns:m="using:OpenRevelare.Gui.Models"
+        xmlns:views="using:OpenRevelare.Gui.Views"
+        xmlns:ctl="using:OpenRevelare.Gui.Controls"
         x:Class="OpenRevelare.Gui.Views.SyncDialog"
-        x:DataType="m:SyncOptions"
-        Width="460" Height="440" MinWidth="360" MinHeight="300"
+        Classes="dialog syncDialog"
+        Width="560" Height="640" MinWidth="400" MinHeight="340"
         WindowStartupLocation="CenterOwner"
-        Title="{i18n:T '选择色彩同步项'}">
-    <DockPanel Margin="20">
-        <TextBlock DockPanel.Dock="Top" Classes="dialogNote" Margin="0,0,0,16"
-                   Text="{i18n:T '色彩同步项 · 更改即时生效'}"
-                   ToolTip.Tip="{i18n:T '这里只同步色彩参数。齿孔遮罩在齿孔设置中同步；旋转、翻转和拉直在预览顶部同步；裁切在裁切面板中同步。'}" />
-        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right"
-                    Spacing="8" Margin="0,10,0,0">
-            <Button Content="{i18n:T '关闭'}" IsCancel="True" Click="OnCloseClick" />
-        </StackPanel>
-        <ScrollViewer>
-            <StackPanel Spacing="4">
-                <TextBlock Text="{i18n:T '底片校准'}" FontWeight="SemiBold" Margin="0,0,0,8" />
-                <CheckBox Content="{i18n:T '片基与两端点（含色偏）'}" IsChecked="{Binding CalFilmBase}" />
-                <CheckBox Content="{i18n:T '色度通道缩放'}" IsChecked="{Binding CalChroma}" />
-                <CheckBox Content="{i18n:T '镜头畸变 / 暗角 / LCC'}" IsChecked="{Binding CalLens}" />
-                <TextBlock Text="{i18n:T '成片调整'}" FontWeight="SemiBold" Margin="0,16,0,8" />
-                <CheckBox Content="{i18n:T '白平衡（色温 / 色调）'}" IsChecked="{Binding SceneWb}" />
-                <CheckBox Content="{i18n:T '曝光'}" IsChecked="{Binding SceneExposure}" />
-                <CheckBox Content="{i18n:T '影调（黑白场 / 反差 / 高光阴影 / 饱和度）'}" IsChecked="{Binding SceneTone}" />
-                <CheckBox Content="{i18n:T '色调曲线'}" IsChecked="{Binding SceneCurves}" />
+        Title="{i18n:T '同步设置'}">
+    <DockPanel Margin="24,0,24,20">
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,18,0,16">
+            <StackPanel Spacing="6">
+                <TextBlock Name="TargetTitle" Classes="dialogTitle" TextWrapping="Wrap" />
+                <TextBlock Name="SourceText" Classes="dialogNote" TextTrimming="CharacterEllipsis" />
             </StackPanel>
+            <Button Grid.Column="1" Classes="icon" Click="OnCancelClick" VerticalAlignment="Top"
+                    AutomationProperties.Name="{i18n:T '关闭'}" ToolTip.Tip="{i18n:T '关闭'}">
+                <ctl:Icon Data="{StaticResource IcoClose}" />
+            </Button>
+        </Grid>
+        <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="0,14,0,0">
+            <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                <Button Classes="quiet" Content="{i18n:T '全选'}" Click="OnSelectAllClick" />
+                <Button Classes="quiet" Content="{i18n:T '取消全选'}" Click="OnClearAllClick" />
+            </StackPanel>
+            <UniformGrid Grid.Column="1" Rows="1" Columns="2">
+                <Button Name="CancelButton" Content="{i18n:T '取消'}" MinWidth="74" Margin="0,0,4,0"
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" IsCancel="True" Click="OnCancelClick" />
+                <Button Name="ApplyButton" Classes="syncApply" Content="{i18n:T '应用'}" MinWidth="74" Margin="4,0,0,0"
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                        IsDefault="True" IsEnabled="False" Click="OnApplyClick" />
+            </UniformGrid>
+        </Grid>
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden">
+            <ItemsControl Name="Groups">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Spacing="10" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="views:SyncDialogGroup">
+                        <Border Background="{DynamicResource Panel2Brush}" CornerRadius="{DynamicResource RadiusLg}" Padding="12,8">
+                            <StackPanel Spacing="3">
+                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Margin="0,1,0,3" />
+                                <ItemsControl ItemsSource="{Binding Options}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="views:SyncDialogOption">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <CheckBox Classes="syncOption" IsChecked="{Binding Checked, Mode=TwoWay}"
+                                                          IsEnabled="{Binding Available}" Padding="0" HorizontalAlignment="Stretch"
+                                                          AutomationProperties.Name="{Binding Name}">
+                                                    <TextBlock Text="{Binding Name}" Margin="6,0,0,0"
+                                                               VerticalAlignment="Center" TextWrapping="Wrap" />
+                                                </CheckBox>
+                                                <TextBlock Grid.Column="1" Text="{Binding Summary}" Classes="muted"
+                                                           Margin="12,0,0,0" VerticalAlignment="Center" MaxWidth="175"
+                                                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Summary}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
         </ScrollViewer>
     </DockPanel>
 </Window>

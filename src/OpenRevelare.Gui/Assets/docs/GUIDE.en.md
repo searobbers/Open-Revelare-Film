@@ -1,4 +1,4 @@
-# OpenRevelare — User Guide
+# Open-Revelare-Film — User Guide
 
 The whole route, from copying the negative to exporting the positive. For the algorithms, see
 "Theory".
@@ -606,7 +606,7 @@ roll no. / lab / process / date / location / notes) is burned onto the foot of t
 identification strip. Never written to EXIF.
 
 > **Want the screen to be accurate? You still need to calibrate the display.** On Windows Advanced
-> Color, OpenRevelare submits a linear extended-sRGB FP16 surface and DWM performs the one display
+> Color, Open-Revelare-Film submits a linear extended-sRGB FP16 surface and DWM performs the one display
 > transform. In legacy SDR, the application uses the same LittleCMS instance and the registered
 > monitor ICC for that one transform. Moving the window between displays, or changing a profile,
 > DPI, or Advanced Color state, rebuilds presentation automatically. A failure is exposed as an

@@ -42,6 +42,155 @@ public partial class MainViewModel
     [RelayCommand]
     private void SyncDMax() => SyncDensityEndpoint(highlight: true);
 
+    internal (RollFrame Source, FrameParams Params, RollFrame[] Targets)? SnapshotFrameSync()
+    {
+        if (!CanApplyContextTargets || !CanEditDensitySync || !_paramsLoaded || IsLibraryMode || CurrentFrame is not { } source)
+            return null;
+        var targets = FrameScope.OtherFrames(Frames, source, HasFrameSelection).Where(f => !f.IsSourceMissing).ToArray();
+        if (targets.Length == 0) return null;
+        var live = CurrentParamsForStorage();
+        live.ManualSplit = source.Params.ManualSplit;
+        live.ManualSplitParentId = source.Params.ManualSplitParentId;
+        return (source, live, targets);
+    }
+
+    internal async Task<RollFrame[]?> ApplyFrameSyncAsync(RollFrame source, RollFrame[] requestedTargets, FrameSyncFields fields)
+    {
+        if (fields.HasFlag(FrameSyncFields.AutoCalibrate))
+        {
+            if (!CanAutoCalibrateSync(requestedTargets)) return null;
+            fields &= ~(FrameSyncFields.FilmBase | FrameSyncFields.DMin | FrameSyncFields.DMax);
+        }
+        if (fields.HasFlag(FrameSyncFields.AutoSplit))
+        {
+            if (!CanAutoSplitSync(requestedTargets)) return null;
+            fields &= ~FrameSyncFields.Split;
+        }
+        var targets = ApplyFrameSync(source, requestedTargets, fields);
+        if (targets is null) return null;
+
+        // Finish composition first so each final piece is metered using its own crop.
+        string? splitSummary = null;
+        if (fields.HasFlag(FrameSyncFields.AutoSplit))
+        {
+            targets = await AutoSplitFramesAsync(targets);
+            if (targets is null) return null;
+            splitSummary = StatusText;
+        }
+        if (fields.HasFlag(FrameSyncFields.AutoCalibrate))
+        {
+            bool calibrated = await AutoInvertFramesAsync(targets);
+            if (splitSummary is not null) StatusText = splitSummary + " · " + StatusText;
+            if (!calibrated) return null;
+        }
+        if ((fields & (FrameSyncFields.AutoSplit | FrameSyncFields.AutoCalibrate)) != 0 && HasFrameSelection)
+            ClearStripSelection();
+        return targets;
+    }
+
+    internal RollFrame[]? ApplyFrameSync(RollFrame sourceFrame, IReadOnlyList<RollFrame> requestedTargets,
+        FrameSyncFields fields)
+    {
+        if (fields == FrameSyncFields.None || !CanEditDensitySync || !_paramsLoaded || IsLibraryMode ||
+            !ReferenceEquals(sourceFrame, CurrentFrame) || requestedTargets.Count == 0 ||
+            requestedTargets.Any(frame => !Frames.Contains(frame))) return null;
+
+        FrameParams source = CurrentParamsForStorage();
+        var splits = fields.HasFlag(FrameSyncFields.Split) ? PrepareManualSplitSync(requestedTargets) : [];
+        var replaced = splits.SelectMany(update => update.OldPieces.Prepend(update.Source)).ToHashSet();
+        var pieces = splits.SelectMany(update => update.Pieces).ToHashSet();
+        RollFrame[] targets = requestedTargets.Where(frame => !replaced.Contains(frame)).Concat(pieces).ToArray();
+        var parameters = fields & ~(FrameSyncFields.Split | FrameSyncFields.PureNeg | FrameSyncFields.AutoCalibrate | FrameSyncFields.AutoSplit);
+        int densitySkipped = 0, lensSkipped = 0;
+        IReadOnlyList<(RollFrame Frame, FrameParams Params)> prepared;
+        try
+        {
+            prepared = parameters == FrameSyncFields.None ? [] : BatchParameterEdit.Prepare(targets, target =>
+            {
+                var beforeCrop = target.CropRect;
+                var calibration = CalibrationRegionInFile(target.CalibrationRegion, beforeCrop);
+                if ((fields & (FrameSyncFields.FilmBase | FrameSyncFields.DMin | FrameSyncFields.DMax)) != 0 &&
+                    !CopyDensityForSync(source, target, fields)) densitySkipped++;
+                if (fields.HasFlag(FrameSyncFields.Lens)) CopyLens(source, target);
+                else if (fields.HasFlag(FrameSyncFields.LensSliders))
+                {
+                    if (HasLensSliderConflict(source, target)) lensSkipped++;
+                    else CopyLensSliders(source, target);
+                }
+                if (fields.HasFlag(FrameSyncFields.Sprocket)) CopySprocket(source, target);
+                if (fields.HasFlag(FrameSyncFields.Orientation))
+                {
+                    var rawCrop = UnorientRect(beforeCrop, target);
+                    var rawCalibration = UnorientRect(calibration, target);
+                    CopyOrientation(source, target);
+                    target.CropRect = OrientRect(rawCrop, target);
+                    target.CalibrationRegion = OrientRect(rawCalibration, target);
+                }
+                if (fields.HasFlag(FrameSyncFields.Crop))
+                {
+                    target.CropRect = RebaseCrop(source, target);
+                    target.CalibrationRegion = null;
+                }
+                if (fields.HasFlag(FrameSyncFields.WhiteBalance)) target.WbGains = (double[])source.WbGains.Clone();
+                if (fields.HasFlag(FrameSyncFields.Exposure)) target.ExposureEv = source.ExposureEv;
+                if (fields.HasFlag(FrameSyncFields.Tone)) CopyTone(source, target);
+                if (fields.HasFlag(FrameSyncFields.Curves)) CopyCurves(source, target);
+            }, sourceFrame);
+        }
+        catch (Exception ex)
+        {
+            StatusText = Loc.F($"批量操作未应用：{ex.Message}");
+            return null;
+        }
+
+        void PublishParameters()
+        {
+            foreach (var (frame, next) in prepared)
+            {
+                frame.Params = next;
+                if (!pieces.Contains(frame)) SetThumbnail(frame, null);
+            }
+        }
+        if (splits.Count > 0) ApplySplitReplacements(splits, PublishParameters);
+        else if (prepared.Count > 0)
+        {
+            CancelRollAnalysis();
+            CommitUndo();
+            PublishParameters();
+            if (fields.HasFlag(FrameSyncFields.Crop)) UseComposedFrameForCalibration();
+            MarkEdit();
+            CommitUndo();
+            RestartThumbnails();
+        }
+        if (prepared.Count > 0 || splits.Count > 0)
+        {
+            if (HasFrameSelection) ClearStripSelection();
+            StatusText = Loc.F($"已应用同步设置到 {targets.Length} 帧");
+            if (densitySkipped > 0) StatusText += " · " + Loc.F($"密度跳过 {densitySkipped} 帧");
+            if (lensSkipped > 0) StatusText += " · " + Loc.F($"镜头滑块跳过 {lensSkipped} 帧");
+        }
+        return targets;
+    }
+
+    private static bool CopyDensityForSync(FrameParams source, FrameParams target, FrameSyncFields fields)
+    {
+        var full = fields.HasFlag(FrameSyncFields.FilmBase);
+        bool min = full || fields.HasFlag(FrameSyncFields.DMin);
+        bool max = full || fields.HasFlag(FrameSyncFields.DMax);
+        if (target.DensitySyncLocked || !(max ? source : target).DMaxPerChannel
+            .Zip((min ? source : target).DMinPerChannel, (high, low) => high > low).All(valid => valid)) return false;
+        if (min) target.DMinPerChannel = (double[])source.DMinPerChannel.Clone();
+        if (max) target.DMaxPerChannel = (double[])source.DMaxPerChannel.Clone();
+        if (full)
+        {
+            target.TBase = (double[])source.TBase.Clone();
+            target.PositiveCalibrated = source.PositiveCalibrated;
+            target.PositiveWhiteReferenceSet = source.PositiveWhiteReferenceSet;
+            target.PositiveBlackReferenceSet = source.PositiveBlackReferenceSet;
+        }
+        return true;
+    }
+
     private void SyncDensityEndpoint(bool highlight)
     {
         if (!CanSyncDensity || !_paramsLoaded || IsLibraryMode || CurrentFrame is not { } current) return;
@@ -97,7 +246,7 @@ public partial class MainViewModel
         foreach (string property in new[] { nameof(CurrentFrameIdentity), nameof(CurrentFramePosition),
             nameof(SelectedFrameCount), nameof(HasFrameSelection), nameof(SelectionContext), nameof(FrameSelectionSummary),
             nameof(HasOtherFrames), nameof(CanApplySceneToRoll), nameof(CanEditDensitySync), nameof(CanSyncDensity), nameof(ContextTargetCount),
-            nameof(CanApplyContextTargets), nameof(BroadcastSourceText), nameof(BroadcastTargetText),
+            nameof(CanApplyContextTargets), nameof(CanOpenFrameSync), nameof(BroadcastSourceText), nameof(BroadcastTargetText),
             nameof(CalibrationApplyLabel), nameof(SceneApplyLabel), nameof(CompositionTargetLabel),
             nameof(CropBatchDetectionLabel), nameof(CanSyncReferenceCrop), nameof(CropSyncLabel), nameof(GeometrySyncLabel), nameof(SprocketSyncLabel),
             nameof(CanManualSplit), nameof(CanSyncManualSplit), nameof(ManualSplitSyncLabel) }) OnPropertyChanged(property);
@@ -133,8 +282,7 @@ public partial class MainViewModel
         var targets = FrameScope.OtherFrames(Frames, CurrentFrame, hadSelection);
         if (!TryApplyBatch(targets, d =>
         {
-            d.SprocketEnabled = source.SprocketEnabled;
-            d.SprocketThreshold = source.SprocketThreshold;
+            CopySprocket(source, d);
         }, CurrentFrame)) return;
         if (hadSelection) ClearStripSelection();
         StatusText = hadSelection
@@ -207,8 +355,7 @@ public partial class MainViewModel
         var targets = FrameScope.OtherFrames(Frames, CurrentFrame, onlySelected);
         if (!TryApplyBatch(targets, d =>
         {
-            d.QuarterTurns = src.QuarterTurns; d.FlipH = src.FlipH; d.FlipV = src.FlipV;
-            d.Rotation = src.Rotation;
+            CopyOrientation(src, d);
         }, CurrentFrame)) return;
         int n = targets.Count;
         StatusText = onlySelected
@@ -231,6 +378,7 @@ public partial class MainViewModel
         FrameParams source = LiveParams.ForStorage(BuildParams(), _cropEditing, _cropRect);
         var targets = FrameScope.OtherFrames(Frames, CurrentFrame, hadSelection);
         if (!TryApplyBatch(targets, d => d.CropRect = RebaseCrop(source, d), CurrentFrame)) return;
+        if (targets.Count > 0) UseComposedFrameForCalibration();
         if (hadSelection) ClearStripSelection();
         StatusText = hadSelection
             ? Loc.F($"已把裁切应用到勾选的 {targets.Count} 帧")
@@ -305,36 +453,74 @@ public partial class MainViewModel
             {
                 d.TBase = (double[])s.TBase.Clone();
                 d.DMinPerChannel = (double[])s.DMinPerChannel.Clone();
+                d.DMaxPerChannel = (double[])s.DMaxPerChannel.Clone();
                 d.PositiveCalibrated = s.PositiveCalibrated;
                 d.PositiveWhiteReferenceSet = s.PositiveWhiteReferenceSet;
                 d.PositiveBlackReferenceSet = s.PositiveBlackReferenceSet;
-                d.DMaxPerChannel = (double[])s.DMaxPerChannel.Clone();
             }
-            if (Sync.CalChroma) { d.ChromaChannelScale = (double[])s.ChromaChannelScale.Clone(); }
-            if (Sync.CalLens) { d.LensCorrectionDiagnostic = s.LensCorrectionDiagnostic; d.EmbeddedLens = s.EmbeddedLens?.Copy(); d.LensCorrectionOrigin = s.LensCorrectionOrigin; d.LensCorrectionHasVignette = s.LensCorrectionHasVignette; d.DistortionK1 = s.DistortionK1; d.VignetteAmount = s.VignetteAmount; d.VignetteFalloff = s.VignetteFalloff; d.LccFlatField = s.LccFlatField; d.Lensfun = s.Lensfun; d.LensfunEnabled = s.LensfunEnabled; }
+            if (Sync.CalChroma) CopyChroma(s, d);
+            if (Sync.CalLens) CopyLens(s, d);
             d.OutputIntent = s.OutputIntent;   // intent is roll-uniform
         }
         if (scene)
         {
             if (Sync.SceneWb) d.WbGains = (double[])s.WbGains.Clone();
             if (Sync.SceneExposure) d.ExposureEv = s.ExposureEv;
-            if (Sync.SceneTone)
-            {
-                d.BlackPoint = s.BlackPoint; d.WhitePoint = s.WhitePoint; d.Contrast = s.Contrast;
-                d.Highlights = s.Highlights; d.Shadows = s.Shadows; d.Saturation = s.Saturation;
-            }
-            if (Sync.SceneCurves)
-            {
-                d.CurvePointsM = new List<(double, double)>(s.CurvePointsM);
-                d.CurvePointsR = new List<(double, double)>(s.CurvePointsR);
-                d.CurvePointsG = new List<(double, double)>(s.CurvePointsG);
-                d.CurvePointsB = new List<(double, double)>(s.CurvePointsB);
-                d.CurvePreserveHue = s.CurvePreserveHue;
-                // Travels WITH the points — the flag says how to read them, so copying one
-                // without the other would re-anchor the curve on the receiving frames.
-                d.CurveHasEndpoints = s.CurveHasEndpoints;
-            }
+            if (Sync.SceneTone) CopyTone(s, d);
+            if (Sync.SceneCurves) CopyCurves(s, d);
         }
+    }
+
+    private static void CopyChroma(FrameParams source, FrameParams target) =>
+        target.ChromaChannelScale = (double[])source.ChromaChannelScale.Clone();
+
+    private static void CopySprocket(FrameParams source, FrameParams target)
+    {
+        target.SprocketEnabled = source.SprocketEnabled;
+        target.SprocketThreshold = source.SprocketThreshold;
+    }
+
+    private static void CopyOrientation(FrameParams source, FrameParams target)
+    {
+        target.QuarterTurns = source.QuarterTurns;
+        target.FlipH = source.FlipH;
+        target.FlipV = source.FlipV;
+        target.Rotation = source.Rotation;
+    }
+
+    private static void CopyLens(FrameParams source, FrameParams target)
+    {
+        target.LensCorrectionDiagnostic = source.LensCorrectionDiagnostic;
+        target.EmbeddedLens = source.EmbeddedLens?.Copy();
+        target.LensCorrectionOrigin = source.LensCorrectionOrigin;
+        target.LensCorrectionHasVignette = source.LensCorrectionHasVignette;
+        target.DistortionK1 = source.DistortionK1;
+        target.VignetteAmount = source.VignetteAmount;
+        target.VignetteFalloff = source.VignetteFalloff;
+        target.LccFlatField = source.LccFlatField;
+        target.Lensfun = source.Lensfun;
+        target.LensfunEnabled = source.LensfunEnabled;
+    }
+
+    private static void CopyTone(FrameParams source, FrameParams target)
+    {
+        target.BlackPoint = source.BlackPoint;
+        target.WhitePoint = source.WhitePoint;
+        target.Contrast = source.Contrast;
+        target.Highlights = source.Highlights;
+        target.Shadows = source.Shadows;
+        target.Saturation = source.Saturation;
+    }
+
+    private static void CopyCurves(FrameParams source, FrameParams target)
+    {
+        target.CurvePointsM = new(source.CurvePointsM);
+        target.CurvePointsR = new(source.CurvePointsR);
+        target.CurvePointsG = new(source.CurvePointsG);
+        target.CurvePointsB = new(source.CurvePointsB);
+        target.CurvePreserveHue = source.CurvePreserveHue;
+        // The flag defines how to interpret the cloned points.
+        target.CurveHasEndpoints = source.CurveHasEndpoints;
     }
 
     /// <summary>

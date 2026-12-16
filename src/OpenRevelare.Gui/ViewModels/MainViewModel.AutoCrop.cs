@@ -229,7 +229,7 @@ public partial class MainViewModel
                     ? "整卷互校结果：借助其它帧的尺寸与本帧边线定位，请检查；不满意可恢复。"
                     : "边界辅助结果：可直接拖框调整；不满意可撤销。";
                 var r = s.Crop!.Value;
-                s.Params.CalibrationRegion = CalibrationRegionInFile(s.Params.CalibrationRegion, s.Params.CropRect);
+                s.Params.CalibrationRegion = null;
                 s.Params.Rotation += s.Detection!.RotationCorrection;
                 s.Params.CropRect = (r.X, r.Y, r.W, r.H);
                 RememberAppliedCropEvidence(s.Frame, before, s.Params, s.Detection!);
@@ -243,12 +243,13 @@ public partial class MainViewModel
                 s.Params.AutoCropRecovery = AutoCropRecovery.Capture(s.Params);
                 s.Params.AutoCropReviewReason = "推测框仅供参考，请直接拖框调整；不满意可撤销。";
                 var r = s.Crop!.Value.Rect;
-                s.Params.CalibrationRegion = CalibrationRegionInFile(s.Params.CalibrationRegion, s.Params.CropRect);
+                s.Params.CalibrationRegion = null;
                 s.Params.Rotation += s.Crop!.Value.RotationCorrection;
                 s.Params.CropRect = (r.X, r.Y, r.W, r.H);
                 s.Frame.Params = s.Params;
                 SetThumbnail(s.Frame, null);
             }
+            if (prepared.Length + guessed.Length > 0) UseComposedFrameForCalibration();
             if (targets.Contains(CurrentFrame)) LoadParams(CurrentFrame!.Params);
             _sprocketOverlayDirty = true;
             MarkEdit();

@@ -1,4 +1,4 @@
-# OpenRevelare — How It Works
+# Open-Revelare-Film — How It Works
 
 This document specifies the colour transformations by which a digitised negative sample becomes a
 positive. For operating instructions, see [GUIDE.en.md](GUIDE.en.md).

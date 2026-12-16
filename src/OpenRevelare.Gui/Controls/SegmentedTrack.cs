@@ -14,10 +14,15 @@ namespace OpenRevelare.Gui.Controls;
 
 public sealed class SegmentedTrack : Decorator
 {
+    internal const double CompactWidth = 46;
+    internal const double CompactHeight = 28;
+
     public static readonly StyledProperty<IBrush?> BackgroundProperty = Border.BackgroundProperty.AddOwner<SegmentedTrack>();
     public static readonly StyledProperty<CornerRadius> CornerRadiusProperty = Border.CornerRadiusProperty.AddOwner<SegmentedTrack>();
     public static readonly StyledProperty<IBrush?> IndicatorBrushProperty =
         AvaloniaProperty.Register<SegmentedTrack, IBrush?>(nameof(IndicatorBrush));
+    public static readonly StyledProperty<CornerRadius?> IndicatorCornerRadiusProperty =
+        AvaloniaProperty.Register<SegmentedTrack, CornerRadius?>(nameof(IndicatorCornerRadius));
     private static readonly StyledProperty<double> IndicatorLeftProperty =
         AvaloniaProperty.Register<SegmentedTrack, double>("IndicatorLeft");
     private static readonly StyledProperty<double> IndicatorWidthProperty =
@@ -26,14 +31,12 @@ public sealed class SegmentedTrack : Decorator
     private Control? _selection;
     private Rect _target;
     private bool _updateQueued;
-    private readonly Transitions _slide =
-    [
-        Slide(IndicatorLeftProperty),
-        Slide(IndicatorWidthProperty),
-    ];
+    private Transitions? _slide;
+
+    public double SlideMilliseconds { get; set; } = 360;
 
     static SegmentedTrack() => AffectsRender<SegmentedTrack>(BackgroundProperty, CornerRadiusProperty,
-        IndicatorBrushProperty, IndicatorLeftProperty, IndicatorWidthProperty);
+        IndicatorBrushProperty, IndicatorCornerRadiusProperty, IndicatorLeftProperty, IndicatorWidthProperty);
 
     public SegmentedTrack()
     {
@@ -45,6 +48,12 @@ public sealed class SegmentedTrack : Decorator
     {
         get => GetValue(IndicatorBrushProperty);
         set => SetValue(IndicatorBrushProperty, value);
+    }
+
+    public CornerRadius? IndicatorCornerRadius
+    {
+        get => GetValue(IndicatorCornerRadiusProperty);
+        set => SetValue(IndicatorCornerRadiusProperty, value);
     }
 
     public IBrush? Background
@@ -145,11 +154,16 @@ public sealed class SegmentedTrack : Decorator
             InvalidateVisual();
             return;
         }
-        if (selected.Bounds.Width <= 0 || selected.TranslatePoint(default, this) is not { } pos) return;
+        // Pressed buttons scale briefly. Anchor the indicator to the slot so the button's
+        // own render transform cannot change the target and cancel an in-flight slide.
+        if (selected.Bounds.Width <= 0 || selected.GetVisualParent() is not { } parent ||
+            parent.TranslatePoint(default, this) is not { } origin) return;
 
-        var next = new Rect(pos, selected.Bounds.Size);
+        var next = new Rect(origin + selected.Bounds.Position, selected.Bounds.Size);
         if (ReferenceEquals(selected, _selection) && next == _target) return;
-        Transitions = _selection is not null && !ReferenceEquals(selected, _selection) && !ReduceMotion() ? _slide : null;
+        Transitions = _selection is not null && !ReferenceEquals(selected, _selection) && !ReduceMotion()
+            ? _slide ??= [Slide(IndicatorLeftProperty), Slide(IndicatorWidthProperty)]
+            : null;
         _selection = selected;
         _target = next;
         SetValue(IndicatorLeftProperty, next.X);
@@ -164,19 +178,19 @@ public sealed class SegmentedTrack : Decorator
         context.DrawRectangle(Background, null, new Rect(Bounds.Size), radius, radius);
         double width = GetValue(IndicatorWidthProperty);
         if (_selection is null || width <= 0) return;
-        radius = Math.Max(0, radius - Padding.Left);
+        radius = IndicatorCornerRadius?.TopLeft ?? Math.Max(0, radius - Padding.Left);
         context.DrawRectangle(IndicatorBrush, null,
             new Rect(GetValue(IndicatorLeftProperty), _target.Y, width, _target.Height), radius, radius);
     }
 
-    private static DoubleTransition Slide(AvaloniaProperty property) => new()
+    private DoubleTransition Slide(AvaloniaProperty property) => new()
     {
         Property = property,
-        Duration = TimeSpan.FromMilliseconds(360),
+        Duration = TimeSpan.FromMilliseconds(SlideMilliseconds),
         Easing = new SplineEasing { X1 = .34, Y1 = .96, X2 = .60, Y2 = .99 },
     };
 
-    private static bool ReduceMotion()
+    internal static bool ReduceMotion()
     {
         if (OperatingSystem.IsMacOS())
         {

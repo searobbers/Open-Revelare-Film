@@ -28,13 +28,13 @@ internal static class LittleCmsBundle
         {
             throw new ColorManagementException(
                 $"The app-owned LittleCMS manifest '{ManifestFileName}' is missing from " +
-                $"'{directory}'. OpenRevelare will not fall back to a system '{LittleCmsNative.LibraryName}' library.");
+                $"'{directory}'. Open-Revelare-Film will not fall back to a system '{LittleCmsNative.LibraryName}' library.");
         }
         if (!File.Exists(nativePath))
         {
             throw new ColorManagementException(
                 $"The app-owned LittleCMS artifact '{libraryFileName}' is missing beside " +
-                $"'{ManifestFileName}'. OpenRevelare will not fall back to a system library.");
+                $"'{ManifestFileName}'. Open-Revelare-Film will not fall back to a system library.");
         }
 
         try
@@ -54,7 +54,7 @@ internal static class LittleCmsBundle
             if (!version.Equals(LittleCmsEngine.RequiredRelease, StringComparison.Ordinal))
             {
                 throw Failure(
-                    $"manifest version is '{version}'; OpenRevelare requires " +
+                    $"manifest version is '{version}'; Open-Revelare-Film requires " +
                     $"'{LittleCmsEngine.RequiredRelease}'");
             }
 

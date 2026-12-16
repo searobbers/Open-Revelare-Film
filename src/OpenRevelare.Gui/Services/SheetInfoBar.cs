@@ -13,7 +13,7 @@ namespace OpenRevelare.Gui.Services;
 /// the roll identity, large enough to anchor a print while remaining secondary to the negatives.
 /// Empty fields disappear and the remaining fields close up rather than reserving blank cells.
 ///
-/// The left lock-up contains only the dedicated wordmark. Metadata keeps its semantic row groups,
+/// The left lock-up contains the application icon and name. Metadata keeps its semantic row groups,
 /// but each row is packed from only the values that exist; completely empty rows disappear too.
 /// </summary>
 public static class SheetInfoBar
@@ -24,12 +24,11 @@ public static class SheetInfoBar
     // Chinese, Latin letters and numerals in one family rather than mixing per-glyph fallbacks.
     private static readonly FontFamily Face =
         new("Noto Serif SC, Source Han Serif SC, Songti SC, SimSun, serif");
-    private static readonly Typeface ProvenanceTypeface = new(
+    private static readonly Typeface BrandTypeface = new(
         new FontFamily("Bahnschrift, DIN Alternate, Avenir Next Condensed, Inter, sans-serif"),
         FontStyle.Normal, FontWeight.SemiBold, FontStretch.SemiCondensed);
 
-    private static Bitmap? _wordmark;
-    private static Bitmap? _wordmarkInverted;
+    private static Bitmap? _logo;
 
     /// <summary>Height the footer will occupy for a given sheet width.</summary>
     public static int HeightFor(int width) => (int)Math.Round(Metrics.Of(width).BarHeight);
@@ -113,29 +112,12 @@ public static class SheetInfoBar
 
     private static void DrawBrandLockup(DrawingContext ctx, Metrics m, double top, SheetTheme theme)
     {
-        _wordmark ??= new Bitmap(AssetLoader.Open(
-            new Uri("avares://OpenRevelare/Assets/branding/contact-sheet-wordmark.png")));
-        _wordmarkInverted ??= new Bitmap(AssetLoader.Open(
-            new Uri("avares://OpenRevelare/Assets/branding/contact-sheet-wordmark-inverted.png")));
-
-        Bitmap mark = theme.PaperRgb == SheetTheme.Dark.PaperRgb ? _wordmarkInverted : _wordmark;
-        double wordmarkX = m.Pad;
-        double wordmarkMaxW = m.BrandReserveW - m.BrandRuleGap - wordmarkX;
-        double aspect = (double)mark.PixelSize.Width / mark.PixelSize.Height;
-        double wordmarkW = Math.Min(wordmarkMaxW, m.WordmarkMaxH * aspect);
-        double wordmarkH = wordmarkW / aspect;
-        const string provenanceText = "NEGATIVE CONVERSION BY";
-        FormattedText provenance = Text(provenanceText, ProvenanceTypeface,
-                                        m.ProvenanceSize, theme.BarValue);
-        double lockupH = provenance.Height + m.ProvenanceGap + wordmarkH;
-        double provenanceY = top + (m.BarHeight - lockupH) / 2;
-        double wordmarkY = provenanceY + provenance.Height + m.ProvenanceGap;
-        double provenanceW = TrackedWidth(provenanceText, m.ProvenanceSize,
-                                          theme.BarValue, m.ProvenanceTracking);
-        double provenanceX = wordmarkX + (wordmarkW - provenanceW) / 2;
-        DrawTrackedText(ctx, provenanceText, provenanceX, provenanceY, m.ProvenanceSize,
-                        theme.BarValue, m.ProvenanceTracking);
-        ctx.DrawImage(mark, new Rect(wordmarkX, wordmarkY, wordmarkW, wordmarkH));
+        _logo ??= new Bitmap(AssetLoader.Open(new Uri("avares://OpenRevelare/Assets/icons/app-512.png")));
+        double available = m.BrandReserveW - m.BrandRuleGap - m.Pad;
+        var title = Text(OpenRevelare.Core.ProductIdentity.Name, BrandTypeface, m.BrandSize, theme.BarValue);
+        double topY = top + (m.BarHeight - m.IconSize - m.BrandGap - title.Height) / 2;
+        ctx.DrawImage(_logo, new Rect(m.Pad + (available - m.IconSize) / 2, topY, m.IconSize, m.IconSize));
+        ctx.DrawText(title, new Point(m.Pad + (available - title.Width) / 2, topY + m.IconSize + m.BrandGap));
 
         ctx.FillRectangle(theme.Rule,
             new Rect(m.BrandReserveW - m.BrandRuleGap, top + m.BrandRuleInset,
@@ -174,42 +156,11 @@ public static class SheetInfoBar
         new(s, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
             typeface, size, brush);
 
-    private static double TrackedWidth(string text, double size, IBrush brush, double tracking)
-    {
-        double width = 0;
-        for (int i = 0; i < text.Length; i++)
-        {
-            width += text[i] == ' '
-                ? size * 0.36
-                : Text(text[i].ToString(), ProvenanceTypeface, size, brush).Width;
-            if (i < text.Length - 1) width += tracking;
-        }
-        return width;
-    }
-
-    private static void DrawTrackedText(DrawingContext ctx, string text, double x, double y,
-                                        double size, IBrush brush, double tracking)
-    {
-        double cursor = x;
-        for (int i = 0; i < text.Length; i++)
-        {
-            if (text[i] == ' ')
-                cursor += size * 0.36;
-            else
-            {
-                FormattedText glyph = Text(text[i].ToString(), ProvenanceTypeface, size, brush);
-                ctx.DrawText(glyph, new Point(cursor, y));
-                cursor += glyph.Width;
-            }
-            if (i < text.Length - 1) cursor += tracking;
-        }
-    }
-
     private readonly struct Metrics
     {
         public readonly double Pad, Hairline, BarHeight, RowH;
         public readonly double BrandReserveW, BrandRuleGap, BrandRuleInset;
-        public readonly double WordmarkMaxH, ProvenanceSize, ProvenanceGap, ProvenanceTracking;
+        public readonly double IconSize, BrandSize, BrandGap;
         public readonly double MetadataSize, LabelValueGap, ItemGap;
 
         private Metrics(double s)
@@ -219,14 +170,12 @@ public static class SheetInfoBar
             BarHeight = 248 * s;
             RowH = 60 * s;
 
-            // Stable wordmark lock-up; no separate image mark is printed on the sheet.
             BrandReserveW = 590 * s;
             BrandRuleGap = 28 * s;
             BrandRuleInset = 36 * s;
-            WordmarkMaxH = 118 * s;
-            ProvenanceSize = 20 * s;
-            ProvenanceGap = 14 * s;
-            ProvenanceTracking = 1.8 * s;
+            IconSize = 144 * s;
+            BrandSize = 36 * s;
+            BrandGap = 8 * s;
 
             MetadataSize = 35 * s;
             LabelValueGap = 16 * s;

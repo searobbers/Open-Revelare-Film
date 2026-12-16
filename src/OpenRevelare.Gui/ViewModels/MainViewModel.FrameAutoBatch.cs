@@ -8,15 +8,27 @@ public partial class MainViewModel
 {
     private CancellationTokenSource? _frameAutoBatch;
 
-    public async Task AutoInvertFramesInRollAsync()
+    public Task AutoInvertFramesInRollAsync() => AutoInvertFramesAsync();
+
+    private static bool CanAutoCalibrateSyncFrame(RollFrame frame) =>
+        !frame.IsSourceMissing && !frame.Params.IsPositiveFilm && !frame.Params.DensitySyncLocked;
+
+    internal bool CanAutoCalibrateSync(IReadOnlyList<RollFrame> targets) =>
+        !IsPositiveFilm && RollAnalysisProgress.Length == 0 && targets.Any(CanAutoCalibrateSyncFrame);
+
+    private async Task<bool> AutoInvertFramesAsync(IReadOnlyList<RollFrame>? requestedTargets = null)
     {
-        if (IsPositiveFilm || !HasImage || !_paramsLoaded || CurrentFrame is null || Frames.Count == 0) return;
+        if (IsPositiveFilm || !HasImage || !_paramsLoaded || CurrentFrame is null || Frames.Count == 0) return false;
         if (RollAnalysisProgress.Length > 0)
         {
             StatusText = Loc.T("请等整卷分析完成后再运行逐张校准。");
-            return;
+            return false;
         }
-        if (!TryBeginLongTask(Loc.T("正在逐张校准整卷 …"), out var owner)) return;
+        var rollFrames = Frames.ToArray();
+        var frames = requestedTargets is null ? rollFrames : requestedTargets.Where(CanAutoCalibrateSyncFrame).ToArray();
+        if (frames.Length == 0) return true;
+        string taskTitle = requestedTargets is null ? Loc.T("正在逐张校准整卷 …") : Loc.T("正在逐张校准目标帧 …");
+        if (!TryBeginLongTask(taskTitle, out var owner)) return false;
 
         _frameAutoBatch = owner;
         var ct = owner.Token;
@@ -26,7 +38,6 @@ public partial class MainViewModel
             CommitLiveParams(CurrentFrame);
             int editVersion = _editVersion;
             long projectRevision = _projectRevision;
-            var frames = Frames.ToArray();
             var pipelineVersion = _colorPipelineVersion;
             var inputAssumption = _tiffInputAssumption;
             var results = new List<(RollFrame Frame, SourceStamp? Source, FrameAutoResult Result)>();
@@ -86,11 +97,11 @@ public partial class MainViewModel
             }
 
             ct.ThrowIfCancellationRequested();
-            if (_disposed || !ReferenceEquals(_roll, roll)) return;
-            if (editVersion != _editVersion || projectRevision != _projectRevision || !frames.SequenceEqual(Frames))
+            if (_disposed || !ReferenceEquals(_roll, roll)) return false;
+            if (editVersion != _editVersion || projectRevision != _projectRevision || !rollFrames.SequenceEqual(Frames))
             {
                 StatusText = Loc.T("校准期间底片设置已改变，逐张校准结果未应用。");
-                return;
+                return false;
             }
 
             for (int i = results.Count - 1; i >= 0; i--)
@@ -112,6 +123,7 @@ public partial class MainViewModel
                     p.BlackPoint = WbMath.BlackSliderToPoint(0);
                     p.WhitePoint = WbMath.WhiteSliderToPoint(0);
                     frame.Params = p;
+                    frame.RememberAutoDensity();
                     SetThumbnail(frame, null);
                     if (ReferenceEquals(frame, CurrentFrame)) ApplyCurrentFrameAutoResult(result);
                 }
@@ -125,12 +137,14 @@ public partial class MainViewModel
             StatusText = failed == 0
                 ? Loc.F($"逐张校准完成（{results.Count} 帧）")
                 : Loc.F($"逐张校准完成（{results.Count} 帧成功，{failed} 帧保留原参数）：{lastFailure}");
+            return true;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             if (!_disposed && ReferenceEquals(_roll, roll)) StatusText = Loc.T("逐张校准已取消，未应用结果。");
+            return false;
         }
-        catch (Exception ex) { StatusText = Loc.F($"逐张校准失败：{ex.Message}"); }
+        catch (Exception ex) { StatusText = Loc.F($"逐张校准失败：{ex.Message}"); return false; }
         finally
         {
             _frameAutoBatch = null;

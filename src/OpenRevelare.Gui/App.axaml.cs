@@ -12,6 +12,10 @@ public partial class App : Application
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
+        Resources["InterfaceFont"] = Services.UiFonts.Interface;
+        Resources["MonospaceFont"] = Services.UiFonts.Monospace;
+        if (OperatingSystem.IsMacOS())
+            Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://OpenRevelare/Styles/MacDialogs.axaml")));
         Services.WindowLayout.Register();
     }
 

@@ -67,7 +67,7 @@ public class ColorDiagnosticBadgeTests
         Assert.DoesNotContain(PlatformWarning, tooltip);
         Assert.DoesNotContain("0x8007", tooltip);
         // The hover explains and stops; the diagnostics dump has a button of its own.
-        Assert.DoesNotContain("OpenRevelare color diagnostics", tooltip);
+        Assert.DoesNotContain("Open-Revelare-Film color diagnostics", tooltip);
     }
 
     /// <summary>

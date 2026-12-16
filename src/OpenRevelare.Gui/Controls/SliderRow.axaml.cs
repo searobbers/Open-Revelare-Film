@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -8,14 +9,8 @@ using Avalonia.Media;
 namespace OpenRevelare.Gui.Controls;
 
 /// <summary>
-/// One parameter row: a fixed-width label, a slider, and a numeric spin box that
-/// stay in sync — the Avalonia analogue of Python's <c>_make_row(label, slider,
-/// spinbox)</c>. Double-clicking the label resets the value to
-/// <see cref="DefaultValue"/> (Python's clickable-label reset).
-///
-/// <see cref="Value"/> is the single source of truth (TwoWay by default). The
-/// spin box is bridged through <see cref="SpinValue"/> because
-/// <see cref="NumericUpDown"/> works in <c>decimal?</c>.
+/// One parameter row with a slider and an editable numeric readout.
+/// Double-clicking the label resets <see cref="Value"/> to <see cref="DefaultValue"/>.
 /// </summary>
 public partial class SliderRow : UserControl
 {
@@ -101,10 +96,18 @@ public partial class SliderRow : UserControl
     private Slider? _sld;
     private Border? _centerFill;
     private Border? _zeroTick;
+    private readonly TextBlock? _valueText;
+    private readonly Button _valueButton;
+    private readonly TextBox _valueEditor;
+    private string? _originalText;
 
     public SliderRow()
     {
         InitializeComponent();
+        _valueText = this.FindControl<TextBlock>("ValueText")!;
+        _valueButton = this.FindControl<Button>("ValueButton")!;
+        _valueEditor = this.FindControl<TextBox>("ValueEditor")!;
+        UpdateValueText();
         // Resolved by name, not through the generated field: this control loads its XAML with a
         // hand-written InitializeComponent, which bypasses the generated name assignments — the
         // field compiles but is still null here.
@@ -182,18 +185,8 @@ public partial class SliderRow : UserControl
         else if (change.Property == SpinValueProperty && !_syncing)
         {
             _syncing = true;
-            // An EMPTY NumericUpDown writes null. Not an unparseable one — "abc" and "   " both
-            // leave the old number alone — but an empty string does, and so does a null one, which
-            // is the state the box passes through every time the user selects the digits and
-            // deletes them on the way to typing a different value.
-            //
-            // Refusing the null protects Value, but that alone leaves the two halves of the bridge
-            // disagreeing: the spin box is bound to null and renders empty while Value still holds
-            // the real number, and nothing re-syncs them, because the only thing that pushes
-            // Value → SpinValue is a CHANGE to Value — which never came. The row then reads as
-            // cleared, and the next edit commits from an empty baseline. Push the authoritative
-            // Value back out instead, so a null round-trips to where it started.
-            if (SpinValue is { } v) Value = (double)v;
+            // A missing decimal must leave both representations at the committed value.
+            if (SpinValue is { } v) SetCurrentValue(ValueProperty, (double)v);
             else SpinValue = (decimal)Value;
             _syncing = false;
         }
@@ -220,11 +213,74 @@ public partial class SliderRow : UserControl
             }
             UpdateMarks();
         }
+
+        if (change.Property == ValueProperty || change.Property == FormatStringProperty)
+            UpdateValueText();
+    }
+
+    private string FormatValue(decimal value) => value.ToString(FormatString, CultureInfo.CurrentCulture);
+
+    private void UpdateValueText()
+    {
+        if (_valueText is { } text) text.Text = FormatValue((decimal)Value);
+    }
+
+    private void OnValueClick(object? sender, RoutedEventArgs e)
+    {
+        _originalText = FormatValue((decimal)Value);
+        _valueEditor.Text = _originalText;
+        _valueEditor.IsVisible = true;
+        _valueEditor.Focus();
+        _valueEditor.SelectAll();
+        _valueButton.IsVisible = false;
+    }
+
+    private void OnValueEditorKeyDown(object? sender, KeyEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case Key.Enter:
+            case Key.Escape:
+                FinishValueEdit(commit: e.Key == Key.Enter, returnFocus: true);
+                e.Handled = true;
+                break;
+            case Key.Up:
+            case Key.Down:
+                if (e.KeyModifiers != KeyModifiers.None) break;
+                decimal start = ClampValue(ReadEditedValue() ?? (decimal)Value);
+                decimal next = ClampValue(start + (decimal)Increment * (e.Key == Key.Up ? 1 : -1));
+                _valueEditor.Text = FormatValue(next);
+                _valueEditor.SelectAll();
+                e.Handled = true;
+                break;
+        }
+    }
+
+    private void OnValueEditorLostFocus(object? sender, RoutedEventArgs e) => FinishValueEdit(commit: true, returnFocus: false);
+
+    private decimal? ReadEditedValue()
+    {
+        string? text = _valueEditor.Text;
+        return decimal.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out decimal value)
+            || decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value) ? value : null;
+    }
+
+    private decimal ClampValue(decimal value) => Math.Clamp(value, (decimal)Minimum, (decimal)Maximum);
+
+    private void FinishValueEdit(bool commit, bool returnFocus)
+    {
+        if (_originalText is not { } original) return;
+        _originalText = null;
+        if (commit && _valueEditor.Text != original && ReadEditedValue() is { } value)
+            SetCurrentValue(SpinValueProperty, ClampValue(value));
+        _valueButton.IsVisible = true;
+        if (returnFocus) _valueButton.Focus();
+        _valueEditor.IsVisible = false;
     }
 
     /// <summary>
     /// Places the zero tick and the centre-growing fill under the slider. Track geometry
-    /// mirrors the Slider template: the thumb is <c>ThumbSize</c> wide and the value spans the
+    /// mirrors the Slider template: the value spans the
     /// track minus the thumb, so the position of value <c>v</c> is the thumb's centre at <c>v</c>.
     /// </summary>
     private void UpdateMarks()
@@ -240,18 +296,16 @@ public partial class SliderRow : UserControl
         if (!bipolar) return;
 
         double w = sld.Bounds.Width;
+        double thumbWidth = this.FindResource("SliderThumbWidth") is double width ? width : 0;
         double range = Maximum - Minimum;
-        if (w <= ThumbSize || range <= 0) { fill.IsVisible = false; tick.IsVisible = false; return; }
-        double usable = w - ThumbSize;
-        double X(double v) => ThumbSize / 2 + Math.Clamp((v - Minimum) / range, 0, 1) * usable;
+        if (w <= thumbWidth || range <= 0) { fill.IsVisible = false; tick.IsVisible = false; return; }
+        double usable = w - thumbWidth;
+        double X(double v) => thumbWidth / 2 + Math.Clamp((v - Minimum) / range, 0, 1) * usable;
         double x0 = X(DefaultValue), x1 = X(Value);
         tick.Margin = new Thickness(Math.Round(x0) - 0.5, 0, 0, 0);
         fill.Margin = new Thickness(Math.Min(x0, x1), 0, 0, 0);
         fill.Width = Math.Abs(x1 - x0);
     }
-
-    /// <summary>Thumb diameter in the app's Slider theme (App.axaml); the marks assume it.</summary>
-    private const double ThumbSize = 14;
 
     private void OnLabelDoubleTapped(object? sender, TappedEventArgs e) => Value = DefaultValue;
 }

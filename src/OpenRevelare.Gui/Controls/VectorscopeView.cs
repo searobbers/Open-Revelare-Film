@@ -75,7 +75,7 @@ public sealed class VectorscopeView : Control
     public VectorscopeData? Data { get => GetValue(DataProperty); set => SetValue(DataProperty, value); }
     public bool IsZoomed { get => GetValue(IsZoomedProperty); set => SetValue(IsZoomedProperty, value); }
 
-    static VectorscopeView() => AffectsRender<VectorscopeView>(DataProperty, IsZoomedProperty);
+    static VectorscopeView() => AffectsRender<VectorscopeView>(DataProperty, IsZoomedProperty, IsPointerOverProperty);
 
     private static readonly IBrush Face = new SolidColorBrush(Color.Parse("#1B1C1F"));
     private static readonly IBrush Label = new SolidColorBrush(Color.Parse("#ACADB3"));
@@ -104,12 +104,14 @@ public sealed class VectorscopeView : Control
 
     public override void Render(DrawingContext context)
     {
-        double radius = Math.Min(Bounds.Width, Bounds.Height) / 2 - 5;
+        context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));
+        double faceRadius = Math.Min(Bounds.Width, Bounds.Height) / 2 - 0.5;
+        double radius = faceRadius - 3;
         if (radius < 8) return;
         var center = new Point(Bounds.Width / 2, Bounds.Height / 2);
         Point At(Point p, double scale = 1) => new(center.X + p.X * radius * scale, center.Y + p.Y * radius * scale);
 
-        context.DrawEllipse(Face, Rim, center, radius + 3, radius + 3);
+        context.DrawEllipse(Face, Rim, center, faceRadius, faceRadius);
         int edgePercent = IsZoomed ? 100 / VectorscopeData.ZoomFactor : 100;
         for (int percent = 10; percent < edgePercent; percent += 10)
         {
@@ -123,20 +125,25 @@ public sealed class VectorscopeView : Control
 
         // Approximate skin-tone hue on the Rec.709 chroma plane.
         context.DrawLine(Guide, center, At(new Point(-0.55, -0.835), 0.96));
-        foreach (var (text, chroma) in Targets)
+        foreach (var (_, chroma) in Targets)
         {
             Point box = At(chroma);
             context.DrawRectangle(null, Guide, new Rect(box.X - 3, box.Y - 3, 6, 6));
-            var label = new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-                                          Typeface.Default, 10, Label);
-            Point position = At(chroma, 0.76);
-            context.DrawText(label, new Point(position.X - label.Width / 2, position.Y - label.Height / 2));
         }
         if (Data is { } data)
         {
             var bitmap = TraceBitmap(data);
             context.DrawImage(bitmap, new Rect(0, 0, bitmap.PixelSize.Width, bitmap.PixelSize.Height),
                               new Rect(center.X - radius, center.Y - radius, 2 * radius, 2 * radius));
+        }
+        if (!IsPointerOver) return;
+
+        foreach (var (text, chroma) in Targets)
+        {
+            var label = new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+                                          Typeface.Default, 10, Label);
+            Point position = At(chroma, 0.76);
+            context.DrawText(label, new Point(position.X - label.Width / 2, position.Y - label.Height / 2));
         }
     }
 

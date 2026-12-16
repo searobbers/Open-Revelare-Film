@@ -3,7 +3,7 @@
              x:Class="OpenRevelare.Gui.App"
              xmlns:local="using:OpenRevelare.Gui"
              xmlns:ctl="using:OpenRevelare.Gui.Controls"
-             Name="OpenRevelare"
+             Name="Open-Revelare-Film"
              RequestedThemeVariant="Dark">
 
     <Application.DataTemplates>
@@ -49,8 +49,6 @@
                     <SolidColorBrush x:Key="PrimaryTextBrush">#171717</SolidColorBrush>
                     <SolidColorBrush x:Key="InputBrush">#212121</SolidColorBrush>
                     <SolidColorBrush x:Key="SelectedSurfaceBrush">#444444</SolidColorBrush>
-                    <SolidColorBrush x:Key="CanisterSelectedBrush">#FFC267</SolidColorBrush>
-                    <SolidColorBrush x:Key="CanisterSelectedTextBrush">#221607</SolidColorBrush>
                     <SolidColorBrush x:Key="DestructiveBrush">#FFA4A3</SolidColorBrush>
                     <SolidColorBrush x:Key="DestructiveSoftBrush">#27FF7775</SolidColorBrush>
                     <!-- Inspector groups differ in luminance, keeping the photo the visual focus. -->
@@ -63,11 +61,13 @@
 
                     <SolidColorBrush x:Key="BgBrush">#141414</SolidColorBrush>
                     <SolidColorBrush x:Key="ChromeBrush">#191919</SolidColorBrush>
+                    <SolidColorBrush x:Key="DropDownBrush">#191919</SolidColorBrush>
                     <SolidColorBrush x:Key="PanelBrush">#1C1C1C</SolidColorBrush>
                     <SolidColorBrush x:Key="Panel2Brush">#262626</SolidColorBrush>
                     <SolidColorBrush x:Key="ElevatedBrush">#2D2D2D</SolidColorBrush>
                     <SolidColorBrush x:Key="TextBrush">#F5F5F5</SolidColorBrush>
                     <SolidColorBrush x:Key="TextDimBrush">#BCBCBC</SolidColorBrush>
+                    <SolidColorBrush x:Key="SliderThumbBrush">#DCDCDC</SolidColorBrush>
                     <SolidColorBrush x:Key="TextMuteBrush">#A4A4A4</SolidColorBrush>
                     <SolidColorBrush x:Key="BorderBrush2">#474747</SolidColorBrush>
                     <SolidColorBrush x:Key="BorderSoftBrush">#353535</SolidColorBrush>
@@ -139,8 +139,6 @@
                     <SolidColorBrush x:Key="PrimaryTextBrush">#FFFFFF</SolidColorBrush>
                     <SolidColorBrush x:Key="InputBrush">#FFFFFF</SolidColorBrush>
                     <SolidColorBrush x:Key="SelectedSurfaceBrush">#FFFFFF</SolidColorBrush>
-                    <SolidColorBrush x:Key="CanisterSelectedBrush">#F5BD69</SolidColorBrush>
-                    <SolidColorBrush x:Key="CanisterSelectedTextBrush">#221607</SolidColorBrush>
                     <SolidColorBrush x:Key="DestructiveBrush">#A32227</SolidColorBrush>
                     <SolidColorBrush x:Key="DestructiveSoftBrush">#15B82026</SolidColorBrush>
                     <SolidColorBrush x:Key="CalibrationAccentBrush">#555555</SolidColorBrush>
@@ -152,11 +150,13 @@
 
                     <SolidColorBrush x:Key="BgBrush">#FAFAFA</SolidColorBrush>
                     <SolidColorBrush x:Key="ChromeBrush">#FFFFFF</SolidColorBrush>
+                    <SolidColorBrush x:Key="DropDownBrush">#F0F0F0</SolidColorBrush>
                     <SolidColorBrush x:Key="PanelBrush">#FFFFFF</SolidColorBrush>
                     <SolidColorBrush x:Key="Panel2Brush">#F3F3F3</SolidColorBrush>
                     <SolidColorBrush x:Key="ElevatedBrush">#EBEBEB</SolidColorBrush>
                     <SolidColorBrush x:Key="TextBrush">#171717</SolidColorBrush>
                     <SolidColorBrush x:Key="TextDimBrush">#525252</SolidColorBrush>
+                    <SolidColorBrush x:Key="SliderThumbBrush">#FFFFFF</SolidColorBrush>
                     <SolidColorBrush x:Key="TextMuteBrush">#666666</SolidColorBrush>
                     <SolidColorBrush x:Key="BorderBrush2">#CCCCCC</SolidColorBrush>
                     <SolidColorBrush x:Key="BorderSoftBrush">#E2E2E2</SolidColorBrush>
@@ -217,30 +217,90 @@
                  startup from Settings.ViewerBackground (预览区右键 → 背景色). -->
             <SolidColorBrush x:Key="ViewerBrush">#5E5E5E</SolidColorBrush>
 
-            <!-- ══ Thin flat slider (Lightroom-style) ═════════════════════════════ -->
+            <x:Double x:Key="SliderThumbWidth">20</x:Double>
             <ControlTheme x:Key="SliderThumb" TargetType="Thumb">
-                <Setter Property="Background" Value="{DynamicResource TextDimBrush}" />
+                <Setter Property="Background" Value="{DynamicResource SliderThumbBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource TrackFillBrush}" />
                 <Setter Property="Template">
                     <ControlTemplate>
-                        <Border Background="{TemplateBinding Background}" CornerRadius="7"
-                                BorderBrush="{DynamicResource PanelBrush}" BorderThickness="2" />
+                        <Panel Background="Transparent">
+                            <!-- The repeat button ends at the thumb's hit box. Continue the fill to its centre. -->
+                            <Border x:Name="ValueFillUnderThumb" Width="10" Height="3"
+                                    Background="{TemplateBinding Foreground}" IsHitTestVisible="False"
+                                    HorizontalAlignment="Left" VerticalAlignment="Center" />
+                            <Panel x:Name="ThumbFace" Width="13.3333" Height="8"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   RenderTransform="scale(1,1)" IsHitTestVisible="False">
+                                <Panel.Transitions>
+                                    <Transitions>
+                                        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.16"
+                                                                       Easing="0.18,0.82,0.36,1" />
+                                    </Transitions>
+                                </Panel.Transitions>
+                                <Border x:Name="ThumbSolid" CornerRadius="4" Background="{TemplateBinding Background}">
+                                    <Border.Transitions>
+                                        <Transitions>
+                                            <DoubleTransition Property="Opacity" Duration="0:0:0.08" />
+                                        </Transitions>
+                                    </Border.Transitions>
+                                </Border>
+                                <Border x:Name="ThumbGlass" CornerRadius="4" Opacity="0" BorderThickness="0.7"
+                                        BoxShadow="0 1 3 #50000000">
+                                    <Border.Transitions>
+                                        <Transitions>
+                                            <DoubleTransition Property="Opacity" Duration="0:0:0.08" />
+                                        </Transitions>
+                                    </Border.Transitions>
+                                    <Border.Background>
+                                        <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                                            <GradientStop Offset="0" Color="#69FFFFFF" />
+                                            <GradientStop Offset="0.28" Color="#24FFFFFF" />
+                                            <GradientStop Offset="0.58" Color="#06FFFFFF" />
+                                            <GradientStop Offset="0.79" Color="#1F000000" />
+                                            <GradientStop Offset="1" Color="#40FFFFFF" />
+                                        </LinearGradientBrush>
+                                    </Border.Background>
+                                    <Border.BorderBrush>
+                                        <LinearGradientBrush StartPoint="0%,10%" EndPoint="100%,90%">
+                                            <GradientStop Offset="0" Color="#F5FFFFFF" />
+                                            <GradientStop Offset="0.27" Color="#99FFFFFF" />
+                                            <GradientStop Offset="0.54" Color="#3DFFFFFF" />
+                                            <GradientStop Offset="0.83" Color="#AFEBF4FF" />
+                                            <GradientStop Offset="1" Color="#DFFFFFFF" />
+                                        </LinearGradientBrush>
+                                    </Border.BorderBrush>
+                                </Border>
+                            </Panel>
+                        </Panel>
                     </ControlTemplate>
                 </Setter>
-                <Style Selector="^:pointerover /template/ Border">
-                    <Setter Property="Background" Value="{DynamicResource TextBrush}" />
+                <Style Selector="^.reversed /template/ Border#ValueFillUnderThumb">
+                    <Setter Property="HorizontalAlignment" Value="Right" />
                 </Style>
-                <Style Selector="^:pressed /template/ Border">
-                    <Setter Property="Background" Value="{DynamicResource AccentHoverBrush}" />
+                <Style Selector="^:pressed /template/ Panel#ThumbFace">
+                    <Setter Property="RenderTransform" Value="scale(1.22,1.4)" />
+                </Style>
+                <Style Selector="^:pressed /template/ Border#ThumbSolid">
+                    <Setter Property="Opacity" Value="0" />
+                </Style>
+                <Style Selector="^:pressed /template/ Border#ThumbGlass">
+                    <Setter Property="Opacity" Value="1" />
                 </Style>
             </ControlTheme>
 
             <ControlTheme x:Key="SliderFill" TargetType="RepeatButton">
                 <Setter Property="Template">
                     <ControlTemplate>
-                        <Border Background="{DynamicResource TrackFillBrush}" Height="3" CornerRadius="1.5"
-                                VerticalAlignment="Center" />
+                        <Border Background="Transparent">
+                            <Border x:Name="ValueFill" Background="{DynamicResource TrackFillBrush}"
+                                    Height="3" CornerRadius="1.5,0,0,1.5" VerticalAlignment="Center"
+                                    IsHitTestVisible="False" />
+                        </Border>
                     </ControlTemplate>
                 </Setter>
+                <Style Selector="^.reversed /template/ Border#ValueFill">
+                    <Setter Property="CornerRadius" Value="0,1.5,1.5,0" />
+                </Style>
             </ControlTheme>
             <ControlTheme x:Key="SliderEmpty" TargetType="RepeatButton">
                 <Setter Property="Template">
@@ -265,15 +325,15 @@
                                    IsDirectionReversed="{TemplateBinding IsDirectionReversed}">
                                 <Track.DecreaseButton>
                                     <RepeatButton x:Name="PART_DecreaseButton" Focusable="False"
+                                                  Classes.reversed="{Binding IsDirectionReversed, RelativeSource={RelativeSource TemplatedParent}}"
                                                   Theme="{StaticResource SliderFill}" />
                                 </Track.DecreaseButton>
                                 <Track.IncreaseButton>
                                     <RepeatButton x:Name="PART_IncreaseButton" Focusable="False"
                                                   Theme="{StaticResource SliderEmpty}" />
                                 </Track.IncreaseButton>
-                                <!-- 14, and SliderRow.ThumbSize must agree: the row places its
-                                     zero tick and centre fill from that number. -->
-                                <Thumb x:Name="thumb" Width="14" Height="14" Padding="0"
+                                <Thumb x:Name="thumb" Width="{StaticResource SliderThumbWidth}" Height="16" Padding="0"
+                                       Classes.reversed="{Binding IsDirectionReversed, RelativeSource={RelativeSource TemplatedParent}}"
                                        Theme="{StaticResource SliderThumb}" />
                             </Track>
                         </Grid>
@@ -297,6 +357,9 @@
                 <Style Selector="^.bipolar /template/ RepeatButton#PART_DecreaseButton">
                     <Setter Property="Opacity" Value="0" />
                 </Style>
+                <Style Selector="^.gradient /template/ Thumb#thumb, ^.bipolar /template/ Thumb#thumb">
+                    <Setter Property="Foreground" Value="Transparent" />
+                </Style>
             </ControlTheme>
 
             <!-- Continuous parameter groups share an alignment edge without nested cards. -->
@@ -315,25 +378,13 @@
                      12,6 padding) onto every section caption. -->
                 <Setter Property="Template">
                     <ControlTemplate>
-                        <Border x:Name="face" Background="Transparent" Padding="4,4" CornerRadius="6">
+                        <Border x:Name="face" Background="Transparent" Padding="0,4" CornerRadius="{DynamicResource RadiusMd}">
                             <Border.Transitions>
                                 <Transitions>
                                     <BrushTransition Property="Background" Duration="0:0:0.12" />
                                 </Transitions>
                             </Border.Transitions>
                             <Grid ColumnDefinitions="*,Auto" MinHeight="26">
-                                <!-- A rubric, not a title: one step DOWN in size from the
-                                     controls it labels, tracked out, and at full contrast.
-                                     Small and dark, not big and dark (that is a page of
-                                     headlines) and not small and dim either — that was the
-                                     first cut, and it left every heading fainter than its own
-                                     content. Tracking is what keeps it legible at 11 px, and
-                                     it is the device Chinese type has in place of small caps. -->
-                                <TextBlock Grid.Column="0" Text="{TemplateBinding Content}"
-                                           VerticalAlignment="Center"
-                                           FontWeight="SemiBold" FontSize="{DynamicResource FontXs}"
-                                           LetterSpacing="0.3"
-                                           Foreground="{TemplateBinding Foreground}" />
                                 <!-- 16, the Icon authoring grid: the glyph is drawn unscaled, so a
                                      smaller box does not shrink it, it crops it and moves the
                                      rotation centre off the glyph. -->
@@ -366,9 +417,6 @@
                 <Style Selector="^:pointerover /template/ ctl|Icon#chev">
                     <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
                 </Style>
-                <Style Selector="^:pointerover /template/ TextBlock">
-                    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
-                </Style>
             </ControlTheme>
 
             <ControlTheme x:Key="{x:Type Expander}" TargetType="Expander">
@@ -376,10 +424,18 @@
                     <ControlTemplate>
                         <Border Name="SectionSurface" Background="{TemplateBinding Background}" CornerRadius="0" Padding="0">
                             <StackPanel>
-                                <ToggleButton x:Name="PART_toggle" Theme="{StaticResource SectionHeader}"
-                                              IsChecked="{TemplateBinding IsExpanded, Mode=TwoWay}"
-                                              Content="{TemplateBinding Header}" Foreground="{TemplateBinding Foreground}"
-                                              Tag="{TemplateBinding Tag}" />
+                                <Grid ColumnDefinitions="*,Auto,24">
+                                    <ToggleButton x:Name="PART_toggle" Grid.ColumnSpan="3" Theme="{StaticResource SectionHeader}"
+                                                  IsChecked="{TemplateBinding IsExpanded, Mode=TwoWay}"
+                                                  Content="{TemplateBinding Header}" Foreground="{TemplateBinding Foreground}"
+                                                  Tag="{TemplateBinding Tag}" />
+                                    <TextBlock Name="SectionLabel" Text="{TemplateBinding Header}" TextWrapping="Wrap"
+                                               VerticalAlignment="Center" IsHitTestVisible="False" Margin="0,0,4,0"
+                                               FontSize="{DynamicResource FontSm}" FontWeight="SemiBold"
+                                               Foreground="{TemplateBinding Foreground}" />
+                                    <ContentPresenter Grid.Column="1" Content="{TemplateBinding ctl:SectionHeaderActions.Content}"
+                                                      VerticalAlignment="Center" />
+                                </Grid>
                                 <ContentPresenter x:Name="PART_ContentPresenter"
                                                   IsVisible="{TemplateBinding IsExpanded}"
                                                   Content="{TemplateBinding Content}"
@@ -390,60 +446,36 @@
                 </Setter>
             </ControlTheme>
 
-            <!-- Nested parameter sections use an indented caption. -->
-            <ControlTheme x:Key="SubSectionHeader" TargetType="ToggleButton">
+            <ControlTheme x:Key="InspectorSwitch" TargetType="ToggleButton">
                 <Setter Property="HorizontalAlignment" Value="Stretch" />
-                <Setter Property="HorizontalContentAlignment" Value="Left" />
-                <Setter Property="Background" Value="Transparent" />
-                <Setter Property="Padding" Value="0" />
-                <Setter Property="MinHeight" Value="30" />
-                <Setter Property="Cursor" Value="Hand" />
                 <Setter Property="Template">
                     <ControlTemplate>
-                        <Border Background="Transparent" Padding="0,2,0,0">
-                            <Grid ColumnDefinitions="20,*" MinHeight="28">
-                                <ctl:Icon x:Name="chev" Grid.Column="0" Width="16" Height="16" Margin="-2,0,0,0"
-                                          Data="{StaticResource IcoChevron}" StrokeThickness="1.6"
-                                          Foreground="{DynamicResource TextMuteBrush}"
-                                          VerticalAlignment="Center" RenderTransformOrigin="50%,50%"
-                                          RenderTransform="rotate(0deg)">
-                                    <ctl:Icon.Transitions>
-                                        <Transitions>
-                                            <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.16" />
-                                            <BrushTransition Property="Foreground" Duration="0:0:0.12" />
-                                        </Transitions>
-                                    </ctl:Icon.Transitions>
-                                </ctl:Icon>
-                                <TextBlock Grid.Column="1" Text="{TemplateBinding Content}"
-                                           VerticalAlignment="Center"
-                                           FontSize="{DynamicResource FontXs}"
-                                           LetterSpacing="1.0"
-                                           Foreground="{DynamicResource TextDimBrush}" />
-                            </Grid>
-                        </Border>
+                        <Grid ColumnDefinitions="*,Auto" Background="Transparent" MinHeight="32">
+                            <TextBlock Text="{TemplateBinding Content}" TextWrapping="Wrap" Margin="0,0,12,0"
+                                       Foreground="{DynamicResource TextDimBrush}" FontSize="{DynamicResource FontSm}"
+                                       VerticalAlignment="Center" />
+                            <Border Grid.Column="1" Name="Rail" Width="34" Height="20" CornerRadius="10"
+                                    Background="{DynamicResource GrooveBrush}" VerticalAlignment="Center">
+                                <Border Name="Knob" Width="14" Height="14" CornerRadius="7" Margin="3"
+                                        Background="{DynamicResource TextBrush}" HorizontalAlignment="Left" />
+                            </Border>
+                        </Grid>
                     </ControlTemplate>
                 </Setter>
-                <Style Selector="^:checked /template/ ctl|Icon#chev">
-                    <Setter Property="RenderTransform" Value="rotate(90deg)" />
+                <Style Selector="^:checked /template/ Border#Rail">
+                    <Setter Property="Background" Value="{DynamicResource PrimaryBrush}" />
                 </Style>
-                <Style Selector="^:pointerover /template/ ctl|Icon#chev">
-                    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                <Style Selector="^:checked /template/ Border#Knob">
+                    <Setter Property="HorizontalAlignment" Value="Right" />
+                    <Setter Property="Background" Value="{DynamicResource PrimaryTextBrush}" />
                 </Style>
-            </ControlTheme>
-            <ControlTheme x:Key="SubExpander" TargetType="Expander">
-                <Setter Property="Template">
-                    <ControlTemplate>
-                        <StackPanel>
-                            <ToggleButton x:Name="PART_toggle" Theme="{StaticResource SubSectionHeader}"
-                                          IsChecked="{TemplateBinding IsExpanded, Mode=TwoWay}"
-                                          Content="{TemplateBinding Header}" />
-                            <ContentPresenter x:Name="PART_ContentPresenter"
-                                              IsVisible="{TemplateBinding IsExpanded}"
-                                              Content="{TemplateBinding Content}"
-                                              Margin="0,0,0,2" />
-                        </StackPanel>
-                    </ControlTemplate>
-                </Setter>
+                <Style Selector="^:focus-visible /template/ Border#Rail">
+                    <Setter Property="BorderThickness" Value="1" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource FocusBrush}" />
+                </Style>
+                <Style Selector="^:disabled">
+                    <Setter Property="Opacity" Value="0.55" />
+                </Style>
             </ControlTheme>
         </ResourceDictionary>
     </Application.Resources>
@@ -454,7 +486,7 @@
         <!-- ── Global tone ──────────────────────────────────────────────────── -->
         <Style Selector="Window">
             <Setter Property="Background" Value="{DynamicResource BgBrush}" />
-            <Setter Property="FontFamily" Value="Inter, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" />
+            <Setter Property="FontFamily" Value="{DynamicResource InterfaceFont}" />
             <Setter Property="FontSize" Value="{DynamicResource FontMd}" />
             <!-- Title-bar / taskbar icon for *every* window, main and modal alike — set here
                  rather than per-Window so a new dialog can never ship icon-less. -->
@@ -614,8 +646,8 @@
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
 
-        <!-- Chrome-less square glyph button (menu-bar tools, preview tools). -->
-        <Style Selector="Button.icon, ToggleButton.icon">
+        <!-- 功能按钮样式：共用修片翻转按钮的图标尺寸、底色和交互状态。 -->
+        <Style Selector="Button.icon, ToggleButton.icon, Button.functionButton, ToggleButton.functionButton">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderBrush" Value="Transparent" />
             <Setter Property="Foreground" Value="{DynamicResource TextDimBrush}" />
@@ -627,7 +659,9 @@
             <Setter Property="HorizontalContentAlignment" Value="Center" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
-        <Style Selector="Button.icon:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Style Selector="Button.icon:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                         Button.functionButton:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                         ToggleButton.functionButton:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource HoverSoftBrush}" />
             <Setter Property="BorderBrush" Value="Transparent" />
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
@@ -642,7 +676,10 @@
         </Style>
         <!-- A chrome-less button has no resting border to recolour, so its ring is a
              border that appears. The 1 px is inside the 30×30 box, so nothing moves. -->
-        <Style Selector="Button.icon:focus-visible /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.icon:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+        <Style Selector="Button.icon:focus-visible /template/ ContentPresenter#PART_ContentPresenter,
+                         ToggleButton.icon:focus-visible /template/ ContentPresenter#PART_ContentPresenter,
+                         Button.functionButton:focus-visible /template/ ContentPresenter#PART_ContentPresenter,
+                         ToggleButton.functionButton:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="BorderBrush" Value="{DynamicResource FocusBrush}" />
             <Setter Property="BorderThickness" Value="1" />
         </Style>
@@ -749,7 +786,7 @@
             <Setter Property="BorderBrush" Value="{DynamicResource BorderSoftBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="{DynamicResource RadiusSm}" />
-            <Setter Property="FontFamily" Value="JetBrains Mono, Consolas, monospace" />
+            <Setter Property="FontFamily" Value="{DynamicResource MonospaceFont}" />
             <Setter Property="FontSize" Value="{DynamicResource FontXs}" />
             <Setter Property="MinHeight" Value="28" />
         </Style>
@@ -865,18 +902,6 @@
                 </Transitions>
             </Setter>
         </Style>
-        <Style Selector="ComboBoxItem">
-            <Setter Property="FontSize" Value="{DynamicResource FontSm}" />
-            <Setter Property="MinHeight" Value="28" />
-            <Setter Property="Padding" Value="10,4" />
-            <Setter Property="CornerRadius" Value="{DynamicResource RadiusSm}" />
-        </Style>
-
-        <!-- Menu rows, at the panel's rhythm rather than Fluent's 32 px. -->
-        <Style Selector="MenuFlyoutPresenter > MenuItem, ContextMenu > MenuItem">
-            <Setter Property="MinHeight" Value="28" />
-        </Style>
-
         <!-- The tab strip's selected marker. Fluent draws a short rounded pipe inset
              from the item's edges; an underline that spans the whole stage reads as
              "this half of the strip is open" instead of "this label is ticked". -->
@@ -963,7 +988,7 @@
              beside it — a readout that jitters while a slider moves cannot be read at
              all, and it is the difference between a number and an instrument. -->
         <Style Selector="TextBlock.readout">
-            <Setter Property="FontFamily" Value="JetBrains Mono, Consolas, monospace" />
+            <Setter Property="FontFamily" Value="{DynamicResource MonospaceFont}" />
             <Setter Property="FontSize" Value="{DynamicResource FontXs}" />
             <Setter Property="Foreground" Value="{DynamicResource TextDimBrush}" />
         </Style>
@@ -1003,5 +1028,6 @@
         </Style>
         <StyleInclude Source="avares://OpenRevelare/Styles/Workspace.axaml" />
         <StyleInclude Source="avares://OpenRevelare/Styles/Dialogs.axaml" />
+        <StyleInclude Source="avares://OpenRevelare/Styles/DropDown.axaml" />
     </Application.Styles>
 </Application>

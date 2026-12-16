@@ -1,10 +1,19 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using OpenRevelare.Core;
+using OpenRevelare.Gui.Controls;
+using OpenRevelare.Gui.Models;
 using OpenRevelare.Gui.Services;
+using OpenRevelare.Gui.ViewModels;
 
 namespace OpenRevelare.Gui.Views;
 
@@ -17,25 +26,34 @@ namespace OpenRevelare.Gui.Views;
 /// warm-up now shares one full-quality decode with the thumbnail pass).
 ///
 /// The whole dialog is built in <see cref="Build"/> rather than in the constructor, and built
-/// again whenever the language combo changes. Unlike the XAML windows, whose text is BOUND to
+/// again whenever the displayed language changes. Unlike the XAML windows, whose text is BOUND to
 /// the translation table and re-labels itself, this one composes its strings in code — so the
 /// only way to preview a language switch is to compose them again. <see cref="State"/> carries
 /// the user's in-progress, not-yet-saved choices across the rebuild.</summary>
 public sealed class PreferencesDialog : Window
 {
     private bool _accepted;
-    private ComboBox _backend = new();
-    private ComboBox _fbdd = new();
-    private ComboBox _theme = new();
-    private ComboBox _language = new();
+    private TabStrip _backend = new();
+    private TabStrip _fbdd = new();
+    private TabStrip _theme = new();
+    private TabStrip _language = new();
     private ComboBox _concurrency = new();
-    private ComboBox _exportConcurrency = new();
-    private ComboBox _gpu = new();
+    private TabStrip _exportConcurrency = new();
+    private TabStrip _gpu = new();
+    private readonly DispatcherTimer _languageRefresh = new();
     private ListBox _category = new();
     private TextBlock _dngNote = new();
     private TextBlock _concurrencyNote = new();
     private CheckBox _autoInvert = new();
+    private CheckBox _splitStrips = new();
     private CheckBox _sprocketMaskOnImport = new();
+    private CheckBox _sprocketEnabled = new(), _showSprocketMask = new();
+    private SliderRow _sprocketThreshold = new();
+    private readonly MainViewModel? _editor;
+    private readonly RollFrame? _sprocketFrame;
+    private readonly bool _initialShowSprocketMask;
+    private bool CanEditSprocket => _sprocketFrame is not null && _editor is { HasImage: true, IsNegativeFilm: true }
+        && ReferenceEquals(_sprocketFrame, _editor.CurrentFrame);
     private CheckBox _cameraColor = new();
     private CheckBox _cacheOn = new();
     private CheckBox _cachePersist = new();
@@ -53,16 +71,28 @@ public sealed class PreferencesDialog : Window
     private sealed record State(int Backend, int Fbdd, int Theme, int Language, int Concurrency,
                                 bool CacheOn, bool CachePersist, string CacheDir, int CacheBudget,
                                 string SheetDir, int SheetBudget, bool AutoInvert, int Gpu, bool CameraColor,
-                                int Category, bool SequentialExport, bool SprocketMaskOnImport);
+                                int Category, bool SequentialExport, bool SprocketMaskOnImport, bool SplitStripsOnImport,
+                                bool SprocketEnabled, bool ShowSprocketMask, double SprocketThreshold);
 
-    public PreferencesDialog()
+    public PreferencesDialog(MainViewModel? editor = null)
     {
+        _editor = editor;
+        _sprocketFrame = editor is { HasImage: true, IsNegativeFilm: true } ? editor.CurrentFrame : null;
+        _initialShowSprocketMask = editor?.ShowSprocketMask == true;
         Classes.Add("dialog");
+        Classes.Add("preferencesDialog");
         Width = 760; MinWidth = 640; MinHeight = 480;
         Height = 680;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         // Title-bar close, Escape and Cancel all discard the same preview (D08).
-        Closed += (_, _) => { if (!_accepted) { App.ApplyTheme(); Loc.Apply(); } };
+        Closed += (_, _) =>
+        {
+            _languageRefresh.Stop();
+            if (_sprocketFrame is not null && _editor is { } vm)
+                vm.PreviewSprocketMask(CanEditSprocket && !_accepted ? _initialShowSprocketMask : vm.ShowSprocketMask, null);
+            if (!_accepted) { App.ApplyTheme(); Loc.Apply(); }
+        };
+        _languageRefresh.Tick += (_, _) => RefreshLanguage();
 
         Settings.Model s = Settings.Current;
         int cb = Array.IndexOf(CacheBudgets, s.CacheBudgetGb);
@@ -84,7 +114,11 @@ public sealed class PreferencesDialog : Window
             CameraColor: s.CharacterizeRawNegativeView,
             Category: 0,
             SequentialExport: s.SequentialPhotoExport,
-            SprocketMaskOnImport: s.EnableSprocketMaskOnImport));
+            SprocketMaskOnImport: s.EnableSprocketMaskOnImport,
+            SplitStripsOnImport: s.SplitStripsOnImport,
+            SprocketEnabled: editor?.SprocketEnabled == true,
+            ShowSprocketMask: _initialShowSprocketMask,
+            SprocketThreshold: editor?.SprocketThreshold ?? 0.9));
     }
 
     private State Snapshot() => new(
@@ -104,28 +138,40 @@ public sealed class PreferencesDialog : Window
         CameraColor: _cameraColor.IsChecked ?? false,
         Category: Math.Max(0, _category.SelectedIndex),
         SequentialExport: _exportConcurrency.SelectedIndex == 1,
-        SprocketMaskOnImport: _sprocketMaskOnImport.IsChecked == true);
+        SprocketMaskOnImport: _sprocketMaskOnImport.IsChecked == true,
+        SplitStripsOnImport: _splitStrips.IsChecked == true,
+        SprocketEnabled: _sprocketEnabled.IsChecked == true,
+        ShowSprocketMask: _showSprocketMask.IsChecked == true,
+        SprocketThreshold: _sprocketThreshold.Value);
 
     private void Build(State v)
     {
+        string displayedLanguage = Loc.Current;
         Title = Loc.T("偏好设置");
         _cameraColor = new CheckBox { Content = Loc.T("使用相机色彩显示 RAW 底片（仅影响查看）"), IsChecked = v.CameraColor };
         ToolTip.SetTip(_cameraColor, Loc.T("采用相机矩阵与拍摄白平衡显示底片；不改变片基采样、反相或导出。缺少有效矩阵时保留原显示。"));
 
-        _backend = Combo(new[] { Loc.T("自动（LibRaw；打不开的文件才用 DNG Converter）"), "LibRaw", "Adobe DNG Converter" }, v.Backend);
-        _fbdd = Combo(new[] { Loc.T("关闭", "FBDD"), Loc.T("轻度"), Loc.T("完全") }, v.Fbdd);
-        _theme = Combo(new[] { Loc.T("深色"), Loc.T("浅色") }, v.Theme);
-        _gpu = Combo(new[] { Loc.T("自动（按实测选择 CPU 或 GPU）"), Loc.T("关闭", "GPU") }, v.Gpu);
+        var backend = Segments(Loc.T("RAW 解码后端"), v.Backend, out _backend, Loc.T("自动"), "LibRaw", "DNG");
+        ToolTip.SetTip((TabStripItem)_backend.Items[0]!, Loc.T("自动（LibRaw；打不开的文件才用 DNG Converter）"));
+        ToolTip.SetTip((TabStripItem)_backend.Items[2]!, "Adobe DNG Converter");
+        var fbdd = Segments(Loc.T("FBDD 色度降噪（去马赛克前）"), v.Fbdd, out _fbdd, Loc.T("关闭", "FBDD"), Loc.T("轻度"), Loc.T("完全"));
+        var theme = Segments(Loc.T("界面主题"), v.Theme, out _theme, Loc.T("深色"), Loc.T("浅色"));
+        var gpu = Segments(Loc.T("GPU 加速"), v.Gpu, out _gpu, Loc.T("自动"), Loc.T("关闭", "GPU"));
+        ToolTip.SetTip((TabStripItem)_gpu.Items[0]!, Loc.T("自动（按实测选择 CPU 或 GPU）"));
         // Each language names ITSELF, untranslated — someone who lands in the wrong one has to be
         // able to find the way back out, and "Chinese" is no help if you only read 中文.
-        _language = Combo(new[] { Loc.T("跟随系统"), "中文", "English" }, v.Language);
+        const string languageLabel = "界面语言 / Language";
+        var language = Segments(languageLabel, v.Language, out _language, Loc.T("系统"), "中文", "English");
+        ToolTip.SetTip((TabStripItem)_language.Items[0]!, Loc.T("跟随系统"));
 
         var concurrencyItems = new string[MaxConcurrency + 1];
         concurrencyItems[0] = Loc.T("自动（按可用内存）");
         for (int i = 1; i <= MaxConcurrency; i++) concurrencyItems[i] = Loc.F($"{i} 张同时解码");
         _concurrency = Combo(concurrencyItems, v.Concurrency);
-        _exportConcurrency = Combo(new[] { Loc.T("自动（按可用内存）"), Loc.T("串行（低内存）") },
-            v.SequentialExport ? 1 : 0);
+        var exportConcurrency = Segments(Loc.T("导出处理方式"), v.SequentialExport ? 1 : 0,
+            out _exportConcurrency, Loc.T("自动"), Loc.T("串行"));
+        ToolTip.SetTip((TabStripItem)_exportConcurrency.Items[0]!, Loc.T("自动（按可用内存）"));
+        ToolTip.SetTip((TabStripItem)_exportConcurrency.Items[1]!, Loc.T("串行（低内存）"));
 
         _cacheBudget = Combo(CacheBudgets.Select(g => Loc.F($"{g} GB（约 {g * 1024 / 349} 帧 60MP）")).ToArray(), v.CacheBudget);
         _sheetBudget = Combo(SheetBudgets.Select(g => Loc.F($"{g} GB（约 {g * 1024 * 1024 / 300} 卷）")).ToArray(), v.SheetBudget);
@@ -136,15 +182,38 @@ public sealed class PreferencesDialog : Window
         _sheetNote = Note();
 
         _autoInvert = new CheckBox { Content = Loc.T("导入后自动整卷分析去色罩"), IsChecked = v.AutoInvert };
+        _splitStrips = new CheckBox { Content = Loc.T("分割底片扫描条"), IsChecked = v.SplitStripsOnImport };
+        ToolTip.SetTip(_splitStrips, Loc.T("自动识别扫描条中的画格，可手动调整分隔线。"));
         _sprocketMaskOnImport = new CheckBox
         {
             Content = Loc.T("新负片卷默认启用齿孔遮罩"),
             IsChecked = v.SprocketMaskOnImport,
         };
+        _sprocketEnabled = new CheckBox { Content = Loc.T("启用齿孔遮罩"), IsChecked = v.SprocketEnabled };
+        _showSprocketMask = new CheckBox { Content = Loc.T("显示遮罩"), IsChecked = v.ShowSprocketMask };
+        _sprocketThreshold = new SliderRow
+        {
+            Label = Loc.T("阈值"), Minimum = 0.05, Maximum = 1, Decimals = 3, Increment = 0.005,
+            DefaultValue = 0.9, Value = v.SprocketThreshold,
+        };
+        void ShowSprocketPreview()
+        {
+            if (CanEditSprocket)
+                _editor!.PreviewSprocketMask(_showSprocketMask.IsChecked == true, _sprocketThreshold.Value);
+        }
+        _showSprocketMask.IsCheckedChanged += (_, _) => ShowSprocketPreview();
+        _sprocketThreshold.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == SliderRow.ValueProperty) ShowSprocketPreview();
+        };
+        var sprocketOptions = new StackPanel { Spacing = 4, IsEnabled = CanEditSprocket };
+        sprocketOptions.Children.Add(_sprocketEnabled);
+        sprocketOptions.Children.Add(_showSprocketMask);
+        sprocketOptions.Children.Add(_sprocketThreshold);
         _cacheOn = new CheckBox { Content = Loc.T("启用 DNG 转换磁盘缓存"), IsChecked = v.CacheOn };
         _cachePersist = new CheckBox { Content = Loc.T("跨会话保留（退出不删除，下次启动直接命中）"), IsChecked = v.CachePersist };
         _cacheDir = new TextBox { Watermark = Loc.T("留空 = 和源文件同目录"), Text = v.CacheDir };
-        _sheetDir = new TextBox { Watermark = Loc.T(@"留空 = %LOCALAPPDATA%\OpenRevelare\sheets"), Text = v.SheetDir };
+        _sheetDir = new TextBox { Watermark = Loc.T("留空使用默认印样缓存目录"), Text = v.SheetDir };
 
         _dngNote.Text = RawDecode.IsDngConverterAvailable()
             ? Loc.T("已检测到 Adobe DNG Converter。")
@@ -172,8 +241,6 @@ public sealed class PreferencesDialog : Window
         clear.Click += (_, _) => { _cacheDir.Text = ""; UpdateCacheNote(); };
         var dirRow = DirectoryRow(_cacheDir, browse, clear);
 
-        _autoInvert.SetValue(ToolTip.TipProperty, Loc.T("设置下次导入的默认选项；每次仍可在导入窗口修改。"));
-
         var sheetBrowse = new Button { Content = Loc.T("浏览…"), Margin = new Thickness(6, 0, 0, 0) };
         sheetBrowse.Click += async (_, _) =>
         {
@@ -192,31 +259,33 @@ public sealed class PreferencesDialog : Window
             Loc.T("通用"),
             Loc.T("界面外观、语言和每次导入时采用的默认行为。"),
             PreferenceCard(Loc.T("外观与语言"),
-                Row(Loc.T("界面主题"), _theme),
+                Row(Loc.T("界面主题"), theme),
                 // Deliberately bilingual and NOT translated: this is the row you have to find
                 // when the UI is in a language you cannot read.
-                Row("界面语言 / Language", _language)),
+                Row(languageLabel, language)),
             PreferenceCard(Loc.T("导入默认值"),
                 _autoInvert,
-                Description(Loc.T("只设置下一次导入的默认状态；导入窗口仍可逐次修改。")),
+                _splitStrips,
                 _sprocketMaskOnImport,
-                Description(Loc.T("新负片卷的每帧都开启遮罩。检测不到齿孔或灯板时使用默认阈值 0.900。"))));
+                Description(Loc.T("新负片卷的每帧都开启遮罩。检测不到齿孔或灯板时使用默认阈值 0.900。"))),
+            PreferenceCard(Loc.T("齿孔设置"),
+                Description(Loc.T("当前负片帧")), sprocketOptions));
 
         Control imaging = CategoryPage(
             Loc.T("图像与性能"),
             Loc.T("控制 RAW 解码质量、并发数量以及可用的硬件加速。"),
             PreferenceCard(Loc.T("RAW 解码"),
-                Row(Loc.T("RAW 解码后端"), _backend),
+                Row(Loc.T("RAW 解码后端"), backend),
                 _dngNote,
-                Row(Loc.T("FBDD 色度降噪（去马赛克前）"), _fbdd),
+                Row(Loc.T("FBDD 色度降噪（去马赛克前）"), fbdd),
                 _cameraColor),
             PreferenceCard(Loc.T("性能"),
-                Row(Loc.T("GPU 加速"), _gpu),
+                Row(Loc.T("GPU 加速"), gpu),
                 Description(Loc.T("加速大图缩放与输出锐化；设备不可用或没有提速时自动使用 CPU。Windows 和 macOS 均支持。")),
                 Row(Loc.T("RAW 并发解码数"), _concurrency),
                 Details(Loc.T("解码资源详情"), _concurrencyNote)),
             PreferenceCard(Loc.T("照片导出"),
-                Row(Loc.T("导出处理方式"), _exportConcurrency),
+                Row(Loc.T("导出处理方式"), exportConcurrency),
                 Description(Loc.T("照片始终逐张导出。串行模式用一个线程处理像素和 TIFF 压缩，可能较慢。"))));
 
         Control storage = CategoryPage(
@@ -239,10 +308,15 @@ public sealed class PreferencesDialog : Window
 
         _category = new ListBox
         {
-            ItemsSource = new[] { Loc.T("通用"), Loc.T("图像与性能"), Loc.T("存储") },
-            SelectedIndex = Math.Clamp(v.Category, 0, pages.Length - 1),
             Classes = { "preferencesNav" },
         };
+        foreach (string label in new[] { Loc.T("通用"), Loc.T("图像与性能"), Loc.T("存储") })
+        {
+            var item = new ListBoxItem { Content = new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap } };
+            AutomationProperties.SetName(item, label);
+            _category.Items.Add(item);
+        }
+        _category.SelectedIndex = Math.Clamp(v.Category, 0, pages.Length - 1);
         void ShowCategory()
         {
             int selected = Math.Clamp(_category.SelectedIndex, 0, pages.Length - 1);
@@ -259,12 +333,18 @@ public sealed class PreferencesDialog : Window
         cancel.Click += (_, _) => Close();
         // Live theme preview as the user picks.
         _theme.SelectionChanged += (_, _) => App.ApplyTheme(_theme.SelectedIndex == 1 ? "light" : "dark");
-        // …and the same for language. Everything already on screen re-labels itself; this dialog
-        // has to be composed again, carrying the unsaved choices over.
+        // Let the indicator finish moving before rebuilding the dialog's translated text.
         _language.SelectionChanged += (_, _) =>
         {
+            _languageRefresh.Stop();
             Loc.Apply(_language.SelectedIndex switch { 1 => "zh", 2 => "en", _ => "auto" });
-            Build(Snapshot());
+            if (Loc.Current == displayedLanguage) return;
+            if (SegmentedTrack.ReduceMotion()) Dispatcher.UIThread.Post(RefreshLanguage);
+            else
+            {
+                _languageRefresh.Interval = TimeSpan.FromMilliseconds(language.SlideMilliseconds);
+                _languageRefresh.Start();
+            }
         };
 
         var contentGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("148,1,*") };
@@ -283,7 +363,6 @@ public sealed class PreferencesDialog : Window
 
         var heading = new StackPanel { Spacing = 2, Margin = new Thickness(0, 0, 0, 16) };
         heading.Children.Add(new TextBlock { Text = Loc.T("偏好设置"), Classes = { "dialogTitle" }, Margin = new Thickness(0) });
-        heading.Children.Add(Description(Loc.T("应用级设置；不会改变当前卷的校准、成片调整或导出参数。")));
 
         var root = new DockPanel { Margin = new Thickness(20) };
         DockPanel.SetDock(heading, Dock.Top);
@@ -298,6 +377,55 @@ public sealed class PreferencesDialog : Window
 
     private static ComboBox Combo(string[] items, int index) =>
         new() { ItemsSource = items, SelectedIndex = Math.Clamp(index, 0, items.Length - 1) };
+
+    private static SegmentedTrack Segments(string label, int index, out TabStrip strip, params string[] options)
+    {
+        strip = new TabStrip
+        {
+            Classes = { "inspectorTabs", "preferenceSegments" },
+            ItemsPanel = new FuncTemplate<Panel?>(() => new UniformGrid { Rows = 1 }),
+        };
+        AutomationProperties.SetName(strip, label);
+        KeyboardNavigation.SetTabNavigation(strip, KeyboardNavigationMode.Once);
+        strip.AddHandler(KeyDownEvent, SelectByArrow, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        foreach (string option in options)
+        {
+            var item = new TabStripItem
+            {
+                Width = SegmentedTrack.CompactWidth,
+                Height = SegmentedTrack.CompactHeight,
+                Padding = new Thickness(1, 0),
+                Content = new Viewbox
+                {
+                    StretchDirection = StretchDirection.DownOnly,
+                    Child = new TextBlock { Text = option, TextAlignment = TextAlignment.Center },
+                },
+            };
+            AutomationProperties.SetName(item, option);
+            strip.Items.Add(item);
+        }
+        strip.SelectedIndex = Math.Clamp(index, 0, options.Length - 1);
+        var track = new SegmentedTrack { Child = strip };
+        return track;
+    }
+
+    private static void SelectByArrow(object? sender, KeyEventArgs e)
+    {
+        if (sender is not TabStrip strip || e.KeyModifiers != KeyModifiers.None || e.Key is not (Key.Left or Key.Right)) return;
+        int step = e.Key == Key.Left ? -1 : 1;
+        strip.SelectedIndex = Math.Clamp(strip.SelectedIndex + step, 0, strip.ItemCount - 1);
+        (strip.SelectedItem as TabStripItem)?.Focus(NavigationMethod.Directional);
+        e.Handled = true;
+    }
+
+    private void RefreshLanguage()
+    {
+        _languageRefresh.Stop();
+        if (!IsVisible) return;
+        bool restoreFocus = _language.IsKeyboardFocusWithin;
+        Build(Snapshot());
+        if (restoreFocus && _language.SelectedItem is TabStripItem item) item.Focus(NavigationMethod.Tab);
+    }
 
     private static TextBlock Note() => new() { Classes = { "dialogNote" } };
 
@@ -396,7 +524,7 @@ public sealed class PreferencesDialog : Window
     {
         int gb = SheetBudgets[Math.Clamp(_sheetBudget.SelectedIndex, 0, SheetBudgets.Length - 1)];
         string where = string.IsNullOrWhiteSpace(_sheetDir.Text)
-            ? @"%LOCALAPPDATA%\OpenRevelare\sheets\"
+            ? SheetStore.DefaultDir
             : _sheetDir.Text!.Trim();
         _sheetNote.Text =
             Loc.F($"位置：{where}") + Environment.NewLine +
@@ -414,7 +542,7 @@ public sealed class PreferencesDialog : Window
                                 TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 8, 0) };
         Grid.SetColumn(t, 0);
         control.MinWidth = 0;
-        control.HorizontalAlignment = HorizontalAlignment.Stretch;
+        control.HorizontalAlignment = control is SegmentedTrack ? HorizontalAlignment.Right : HorizontalAlignment.Stretch;
         Grid.SetColumn(control, 1);
         g.Children.Add(t);
         g.Children.Add(control);
@@ -434,6 +562,7 @@ public sealed class PreferencesDialog : Window
         s.GpuMode = _gpu.SelectedIndex == 1 ? GpuAccelerationMode.Off : GpuAccelerationMode.Auto;
         GpuAcceleration.Mode = s.GpuMode;
         s.AutoInvertOnImport = _autoInvert.IsChecked ?? true;
+        s.SplitStripsOnImport = _splitStrips.IsChecked == true;
         s.EnableSprocketMaskOnImport = _sprocketMaskOnImport.IsChecked == true;
         s.CacheEnabled = _cacheOn.IsChecked ?? true;
         s.CachePersistent = _cachePersist.IsChecked ?? false;
@@ -442,6 +571,12 @@ public sealed class PreferencesDialog : Window
         s.SheetCacheDirectory = (_sheetDir.Text ?? "").Trim();
         s.SheetCacheBudgetGb = SheetBudgets[Math.Clamp(_sheetBudget.SelectedIndex, 0, SheetBudgets.Length - 1)];
         Settings.Save();
+        if (CanEditSprocket && _editor is { } editor)
+        {
+            editor.SprocketEnabled = _sprocketEnabled.IsChecked == true;
+            editor.SprocketThreshold = _sprocketThreshold.Value;
+            editor.PreviewSprocketMask(_showSprocketMask.IsChecked == true, null);
+        }
         App.ApplyTheme(s.Theme);
         Loc.Apply(s.Language);
     }

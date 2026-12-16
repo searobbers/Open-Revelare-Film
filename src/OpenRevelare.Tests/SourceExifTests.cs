@@ -83,7 +83,7 @@ public sealed class SourceExifTests
             var compatibleRoot = ReadExport(compatible, "dng").OfType<ExifIfd0Directory>().First();
             Assert.Equal(1, standardRoot.GetInt32(50879));
             Assert.False(compatibleRoot.ContainsTag(50879));
-            Assert.Equal("OpenRevelare sRGB", standardRoot.GetString(50708));
+            Assert.Equal("Open-Revelare-Film sRGB", standardRoot.GetString(50708));
             Assert.Equal("Copy Camera", compatibleRoot.GetString(50708));
             Assert.Equal("Copy Camera", compatibleRoot.GetString(272));
             Assert.Equal(RawDecode.DecodeRaw(standard).Data, RawDecode.DecodeRaw(compatible).Data);

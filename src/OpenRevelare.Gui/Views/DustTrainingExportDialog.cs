@@ -14,6 +14,7 @@ internal sealed class DustTrainingExportDialog : Window
 
     public DustTrainingExportDialog(IReadOnlyList<DustTrainingSample> samples)
     {
+        Classes.Add("hasHeading");
         Title = Loc.T("导出 PURE Neg 训练数据包");
         Width = 820; Height = 620; MinWidth = 400; MinHeight = 320;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;

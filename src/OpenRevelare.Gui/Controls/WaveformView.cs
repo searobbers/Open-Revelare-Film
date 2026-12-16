@@ -124,7 +124,8 @@ public sealed class WaveformView : Control
 {
     public static readonly StyledProperty<IBrush> BackgroundProperty = HistogramView.BackgroundProperty.AddOwner<WaveformView>();
     public static readonly StyledProperty<IBrush> GridBrushProperty = HistogramView.GridBrushProperty.AddOwner<WaveformView>();
-    public static readonly StyledProperty<IBrush> AxisBrushProperty = HistogramView.AxisBrushProperty.AddOwner<WaveformView>();
+    public static readonly StyledProperty<IBrush> AxisBrushProperty =
+        AvaloniaProperty.Register<WaveformView, IBrush>(nameof(AxisBrush), Brushes.Gray);
     public static readonly StyledProperty<IBrush> ReferenceBrushProperty =
         AvaloniaProperty.Register<WaveformView, IBrush>(nameof(ReferenceBrush), Brushes.Goldenrod);
     public IBrush Background { get => GetValue(BackgroundProperty); set => SetValue(BackgroundProperty, value); }
@@ -142,7 +143,7 @@ public sealed class WaveformView : Control
     public bool IsParade { get => GetValue(IsParadeProperty); set => SetValue(IsParadeProperty, value); }
 
     static WaveformView() => AffectsRender<WaveformView>(DataProperty, BackgroundProperty, GridBrushProperty,
-                                                         AxisBrushProperty, ReferenceBrushProperty, IsParadeProperty);
+                                                         AxisBrushProperty, ReferenceBrushProperty, IsParadeProperty, IsPointerOverProperty);
 
     private WriteableBitmap? _bitmap;
     private int _bitmapColumns, _bitmapLevels;
@@ -168,15 +169,14 @@ public sealed class WaveformView : Control
 
     public override void Render(DrawingContext ctx)
     {
-        const double left = 32, bottom = 8;
+        const double sideGutter = 32, edge = 0.5;
         bool parade = IsParade;
-        double top = parade ? 20 : 8;
-        double plotHeight = Bounds.Height - top - bottom;
-        double plotWidth = Bounds.Width - left - (parade ? 0 : 32);
+        double plotHeight = Bounds.Height - 2 * edge;
+        double plotWidth = Bounds.Width - 2 * sideGutter;
         ctx.FillRectangle(Background, new Rect(Bounds.Size));
         if (plotWidth <= 1 || plotHeight <= 1) return;
 
-        var plot = new Rect(left, top, plotWidth, plotHeight);
+        var plot = new Rect(sideGutter, edge, plotWidth, plotHeight);
         if (parade) ctx.FillRectangle(ParadeBackground, plot);
         if (Data is { } data && (!parade || data.L is not null))
         {
@@ -190,12 +190,15 @@ public sealed class WaveformView : Control
         for (int percent = 0; percent <= 100; percent += 25)
         {
             double y = DrawLevel(ctx, plot, grid, percent);
-            var label = ScopeLabel(PercentLabel(percent, sign: percent == 100), AxisBrush);
-            ctx.DrawText(label, new Point(left - label.Width - 4, y - label.Height / 2));
+            if (IsPointerOver)
+            {
+                var label = ScopeLabel(PercentLabel(percent, sign: percent == 100), AxisBrush);
+                DrawLevelLabel(ctx, label, plot.Left - label.Width - 4, y);
+            }
         }
 
-        if (parade) DrawChannelLabels(ctx, plot);
-        else DrawReferenceLevels(ctx, plot);
+        if (!parade) DrawReferenceLevels(ctx, plot);
+        else if (IsPointerOver) DrawChannelLabels(ctx, plot);
     }
 
     private void DrawChannelLabels(DrawingContext ctx, Rect plot)
@@ -207,7 +210,7 @@ public sealed class WaveformView : Control
             IBrush ink = light ? AxisBrush : new SolidColorBrush(ChannelColors[channel]);
             var label = ScopeLabel(ChannelLabels[channel], ink);
             double center = plot.Left + (channel + 0.5) * channelWidth;
-            ctx.DrawText(label, new Point(center - label.Width / 2, plot.Top - label.Height - 3));
+            ctx.DrawText(label, new Point(center - label.Width / 2, plot.Top + 3));
         }
     }
 
@@ -222,9 +225,16 @@ public sealed class WaveformView : Control
         void DrawReference(int percent)
         {
             double y = DrawLevel(ctx, plot, guide, percent);
+            if (!IsPointerOver) return;
             var label = ScopeLabel(PercentLabel(percent, sign: true), ReferenceBrush);
-            ctx.DrawText(label, new Point(plot.Right + 4, y - label.Height / 2));
+            DrawLevelLabel(ctx, label, plot.Right + 4, y);
         }
+    }
+
+    private void DrawLevelLabel(DrawingContext ctx, FormattedText label, double x, double y)
+    {
+        double top = Math.Clamp(y - label.Height / 2, 0, Math.Max(0, Bounds.Height - label.Height));
+        ctx.DrawText(label, new Point(x, top));
     }
 
     private static double DrawLevel(DrawingContext ctx, Rect plot, Pen pen, int percent)

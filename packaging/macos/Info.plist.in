@@ -3,12 +3,12 @@
 <!-- build-app.sh 会把 @VERSION@ 换成 csproj 的 <Version>。 -->
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key>                 <string>OpenRevelare</string>
-  <key>CFBundleDisplayName</key>          <string>OpenRevelare</string>
+  <key>CFBundleName</key>                 <string>Open-Revelare-Film</string>
+  <key>CFBundleDisplayName</key>          <string>Open-Revelare-Film</string>
   <!-- 反写域名，一经发布不要再改：Gatekeeper、公证记录、用户的偏好设置域都认它。 -->
   <key>CFBundleIdentifier</key>           <string>com.toshihiko-lin.openrevelare</string>
-  <key>CFBundleExecutable</key>           <string>OpenRevelare</string>
-  <key>CFBundleIconFile</key>             <string>open-revelare</string>
+  <key>CFBundleExecutable</key>           <string>Open-Revelare-Film</string>
+  <key>CFBundleIconFile</key>             <string>Open-Revelare-Film</string>
   <key>CFBundlePackageType</key>          <string>APPL</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>CFBundleShortVersionString</key>   <string>@VERSION@</string>
@@ -23,7 +23,7 @@
   <key>CFBundleDocumentTypes</key>
   <array>
     <dict>
-      <key>CFBundleTypeName</key>         <string>OpenRevelare 工程</string>
+      <key>CFBundleTypeName</key>         <string>Open-Revelare-Film 工程</string>
       <key>CFBundleTypeRole</key>         <string>Editor</string>
       <key>LSHandlerRank</key>            <string>Owner</string>
       <key>LSItemContentTypes</key>
@@ -34,7 +34,7 @@
   <array>
     <dict>
       <key>UTTypeIdentifier</key>         <string>com.toshihiko-lin.openrevelare.ncproj</string>
-      <key>UTTypeDescription</key>        <string>OpenRevelare 工程</string>
+      <key>UTTypeDescription</key>        <string>Open-Revelare-Film 工程</string>
       <key>UTTypeConformsTo</key>
       <array><string>public.data</string></array>
       <key>UTTypeTagSpecification</key>

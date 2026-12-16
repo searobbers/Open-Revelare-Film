@@ -87,9 +87,9 @@ internal static class Win32NativeLibraryResolver
         if (!string.Equals(libraryName, LibraryName, StringComparison.Ordinal)) return nint.Zero;
 
         if (!OperatingSystem.IsWindows())
-            throw new PlatformNotSupportedException("The OpenRevelare native presenter is Windows-only.");
+            throw new PlatformNotSupportedException("The Open-Revelare-Film native presenter is Windows-only.");
         if (RuntimeInformation.ProcessArchitecture != Architecture.X64)
-            throw new PlatformNotSupportedException("The OpenRevelare native presenter requires an x64 process.");
+            throw new PlatformNotSupportedException("The Open-Revelare-Film native presenter requires an x64 process.");
 
         string assemblyDirectory = AppContext.BaseDirectory;
         IReadOnlyList<string> candidates = CandidatePaths(AppContext.BaseDirectory, assemblyDirectory);

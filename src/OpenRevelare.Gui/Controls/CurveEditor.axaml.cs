@@ -1,14 +1,12 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
-using Avalonia.Media;
 
 namespace OpenRevelare.Gui.Controls;
 
 /// <summary>
 /// Full tone-curve editor — port of Python <c>gui/curve_widget.py::CurveWidget</c>:
-/// W/R/G/B channel selector, a shared editing canvas, a reset button, and the
-/// W-curve hue-preserve toggle. Raises <see cref="CurvesChanged"/> on any edit and
+/// W/R/G/B channel selector and a shared editing canvas.
+/// Raises <see cref="CurvesChanged"/> on any edit and
 /// <see cref="InteractionEnded"/> when a drag finishes (host uses it to reprocess).
 /// </summary>
 public partial class CurveEditor : UserControl
@@ -17,12 +15,6 @@ public partial class CurveEditor : UserControl
     {
         new(), new(), new(), new(),   // W, R, G, B — points (x,y) in [0,1]
     };
-    private static readonly Color[] Colors =
-    {
-        Color.FromRgb(225, 225, 225), Color.FromRgb(232, 96, 96),
-        Color.FromRgb(96, 205, 96), Color.FromRgb(96, 140, 240),
-    };
-    private ToggleButton[] _buttons = Array.Empty<ToggleButton>();
     private readonly float[]?[] _chanHist = new float[]?[4];   // W(luma), R, G, B backdrops
     private int _active;
     private bool _suppressEmit;   // true while loading a frame's curves (no change events)
@@ -33,22 +25,17 @@ public partial class CurveEditor : UserControl
     public event EventHandler? InteractionStarted;
 
     public event EventHandler? InteractionEnded;
-    public event EventHandler? PreserveHueChanged;
 
     public CurveEditor()
     {
         InitializeComponent();
-        _buttons = new[] { BtnW, BtnR, BtnG, BtnB };
-        for (int i = 0; i < _buttons.Length; i++)
+        ChannelTabs.SelectionChanged += (_, _) =>
         {
-            int idx = i;
-            _buttons[i].IsCheckedChanged += (_, _) => { if (_buttons[idx].IsChecked == true) SwitchChannel(idx); };
-        }
-        BtnReset.Click += (_, _) => Canvas.Reset();
+            if (ChannelTabs.SelectedIndex >= 0) SwitchChannel(ChannelTabs.SelectedIndex);
+        };
         Canvas.PointsChanged += (_, _) => { if (!_suppressEmit) CurvesChanged?.Invoke(this, EventArgs.Empty); };
         Canvas.EditBegan += (_, _) => InteractionStarted?.Invoke(this, EventArgs.Empty);
         Canvas.EditEnded += (_, _) => InteractionEnded?.Invoke(this, EventArgs.Empty);
-        PreserveChk.IsCheckedChanged += (_, _) => { if (!_suppressEmit) PreserveHueChanged?.Invoke(this, EventArgs.Empty); };
 
         SwitchChannel(0);
     }
@@ -56,9 +43,9 @@ public partial class CurveEditor : UserControl
     private void SwitchChannel(int idx)
     {
         _active = idx;
-        for (int i = 0; i < _buttons.Length; i++)
-            _buttons[i].IsChecked = i == idx;
-        Canvas.CurveColor = Colors[idx];
+        Canvas.Classes.Set("redCurve", idx == 1);
+        Canvas.Classes.Set("greenCurve", idx == 2);
+        Canvas.Classes.Set("blueCurve", idx == 3);
         Canvas.SetPoints(_channels[idx]);
         Canvas.SetHistogram(_chanHist[idx]);
     }
@@ -100,7 +87,10 @@ public partial class CurveEditor : UserControl
         return list;
     }
 
-    public bool PreserveHue => PreserveChk.IsChecked == true;
+    public void ResetCurrentChannel()
+    {
+        if (_channels[_active].Count > 0) Canvas.Reset();
+    }
 
     /// <summary>Clear every channel's points (used by the panel-wide 重置调整).</summary>
     public void ResetAll()
@@ -109,14 +99,12 @@ public partial class CurveEditor : UserControl
         Canvas.SetPoints(_channels[_active]);
     }
 
-    /// <summary>Load a frame's four channel curves + hue-preserve flag without raising change events.</summary>
+    /// <summary>Load a frame's four channel curves without raising change events.</summary>
     public void SetAll(IReadOnlyList<(double X, double Y)> m, IReadOnlyList<(double X, double Y)> r,
-                       IReadOnlyList<(double X, double Y)> g, IReadOnlyList<(double X, double Y)> b,
-                       bool preserveHue)
+                       IReadOnlyList<(double X, double Y)> g, IReadOnlyList<(double X, double Y)> b)
     {
         _suppressEmit = true;
         Fill(0, m); Fill(1, r); Fill(2, g); Fill(3, b);
-        PreserveChk.IsChecked = preserveHue;
         Canvas.SetPoints(_channels[_active]);
         _suppressEmit = false;
 

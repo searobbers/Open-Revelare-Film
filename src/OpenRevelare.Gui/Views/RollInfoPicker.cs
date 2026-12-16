@@ -31,7 +31,8 @@ internal sealed partial class RollInfoPicker : Window
 
     internal RollInfoPicker(string title, string watermark, string addLabel, string fieldLabel,
         IEnumerable<Entry> choices, string current, string? selectedId = null, string? subtitle = null,
-        bool searchAddresses = false)
+        bool searchAddresses = false, Action<string>? deleteCamera = null,
+        CanisterCatalog.Stock? stockTemplate = null, Action<CanisterCatalog.Stock, CanisterCatalog.Stock>? stockEdited = null)
     {
         InitializeComponent();
         Title = PickerTitle.Text = Loc.T(title);
@@ -49,11 +50,12 @@ internal sealed partial class RollInfoPicker : Window
         };
         ClearChoice.IsVisible = !string.IsNullOrWhiteSpace(current);
 
-        var art = new Dictionary<CanisterCatalog.Stock, Image>();
-        var entries = choices.OrderBy(choice => choice.Name, StringComparer.CurrentCultureIgnoreCase).Select(MakeRow).ToArray();
+        var art = new List<(CanisterCatalog.Stock Stock, Image Image)>();
         bool mapAvailable = searchAddresses && OperatingSystem.IsMacOS();
+        var entries = new List<ListBoxItem>();
         bool closed = false;
         CancellationTokenSource? request = null;
+        entries.AddRange(choices.OrderBy(choice => choice.Name, StringComparer.CurrentCultureIgnoreCase).Select(MakeRow));
 
         ClearChoice.Click += (_, _) => Close(new Entry(""));
         CancelPicker.Click += (_, _) => Close(null);
@@ -62,7 +64,8 @@ internal sealed partial class RollInfoPicker : Window
         ChoicesList.SelectionChanged += (_, _) => ApplyChoice.IsEnabled = ChoicesList.SelectedItem is ListBoxItem;
         ChoicesList.DoubleTapped += (_, e) =>
         {
-            if (e.Source is Visual source && source.FindAncestorOfType<ListBoxItem>(includeSelf: true) is not null)
+            if (e.Source is Visual source && source.FindAncestorOfType<Button>(includeSelf: true) is null &&
+                source.FindAncestorOfType<ListBoxItem>(includeSelf: true) is not null)
                 SelectCurrent();
         };
         ChoicesList.KeyDown += (_, e) =>
@@ -82,6 +85,13 @@ internal sealed partial class RollInfoPicker : Window
         };
         AddChoice.Click += async (_, _) =>
         {
+            if (stockTemplate is not null)
+            {
+                var draft = stockTemplate with { Name = SearchField.Text?.Trim() ?? "" };
+                if (await new StockEditor(draft, adding: true).ShowDialog<CanisterCatalog.Stock?>(this) is { } added)
+                    Close(Entry.ForStock(added) with { Added = true });
+                return;
+            }
             string? value = await new PromptDialog(Loc.T(addLabel), Loc.T(fieldLabel), SearchField.Text ?? "").ShowDialog<string?>(this);
             if (!string.IsNullOrWhiteSpace(value)) Close(FindOrAdd(value.Trim()));
         };
@@ -89,7 +99,7 @@ internal sealed partial class RollInfoPicker : Window
         {
             closed = true;
             request?.Cancel();
-            foreach (Image image in art.Values)
+            foreach (var (_, image) in art)
             {
                 (image.Source as Bitmap)?.Dispose();
                 image.Source = null;
@@ -102,12 +112,20 @@ internal sealed partial class RollInfoPicker : Window
         Opened += async (_, _) =>
         {
             SearchField.Focus();
-            foreach (var (stock, image) in art)
+            // Loading every 4K canister in alphabetical order can leave search results
+            // blank for seconds. Re-evaluate the visible rows after each decode.
+            var pending = art.ToList();
+            while (!closed && pending.Count > 0)
             {
-                if (closed) return;
+                int index = pending.FindIndex(item =>
+                    item.Image.TranslatePoint(new Point(0, item.Image.Height / 2), ChoicesList) is { } center &&
+                    center.Y >= 0 && center.Y <= ChoicesList.Bounds.Height);
+                if (index < 0) index = 0;
+                var (stock, image) = pending[index];
+                pending.RemoveAt(index);
                 try
                 {
-                    var cutout = await Task.Run(() => CanisterCatalog.LoadCutout(stock, 192));
+                    var cutout = await Task.Run(() => CanisterCatalog.PickerPreview(stock));
                     if (closed) return;
                     image.Source = cutout.ToBitmap();
                 }
@@ -188,22 +206,70 @@ internal sealed partial class RollInfoPicker : Window
 
         ListBoxItem MakeRow(Entry choice)
         {
-            Control content = EntryText(choice.Name, choice.Address);
+            var row = new ListBoxItem { Tag = choice, Content = EntryText(choice.Name, choice.Address) };
+            AutomationProperties.SetName(row, choice.Name);
             if (choice.Stock is { } stock)
             {
                 var image = new Image { Width = 48, Height = 60, Stretch = Stretch.Uniform };
-                art.Add(stock, image);
-                string details = string.Join(" · ", (stock.Attrs.Iso is int iso ? new[] { $"ISO {iso}" } : [])
-                    .Concat(stock.Tags).Concat(string.IsNullOrWhiteSpace(stock.Notes) ? [] : new[] { stock.Notes }));
+                if (stock.HasArtwork) art.Add((stock, image));
                 var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("66,*") };
                 grid.Children.Add(image);
-                var text = EntryText(choice.Name, details);
-                Grid.SetColumn(text, 1);
-                grid.Children.Add(text);
-                content = grid;
+                row.Content = grid;
+                ShowStock(stock);
+                var edit = new MenuItem { Header = Loc.T("编辑胶片型号") };
+                row.ContextMenu = new ContextMenu { Items = { edit } };
+                edit.Click += async (_, _) =>
+                {
+                    var previous = ((Entry)row.Tag!).Stock!;
+                    var edited = await new StockEditor(previous).ShowDialog<CanisterCatalog.Stock?>(this);
+                    if (edited is null || closed) return;
+                    stockEdited?.Invoke(previous, edited);
+                    if (stockTemplate is not null && !edited.Matches(stockTemplate.TypeKey, stockTemplate.Tags[0]))
+                        entries.Remove(row);
+                    else
+                    {
+                        ShowStock(edited);
+                        entries.Sort((a, b) => StringComparer.CurrentCultureIgnoreCase.Compare(((Entry)a.Tag!).Name, ((Entry)b.Tag!).Name));
+                    }
+                    Refresh();
+                };
+
+                void ShowStock(CanisterCatalog.Stock model)
+                {
+                    row.Tag = Entry.ForStock(model);
+                    AutomationProperties.SetName(row, model.DisplayName);
+                    string details = string.Join(" · ", (model.Attrs.Iso is int iso ? new[] { $"ISO {iso}" } : [])
+                        .Concat(model.Tags).Concat(string.IsNullOrWhiteSpace(model.Notes) ? [] : new[] { model.Notes }));
+                    if (grid.Children.Count > 1) grid.Children.RemoveAt(1);
+                    var text = EntryText(model.DisplayName, details);
+                    Grid.SetColumn(text, 1);
+                    grid.Children.Add(text);
+                }
             }
-            var row = new ListBoxItem { Content = content, Tag = choice };
-            AutomationProperties.SetName(row, choice.Name);
+            else if (deleteCamera is not null)
+            {
+                var remove = new Button
+                {
+                    Classes = { "icon" }, Opacity = 0, IsHitTestVisible = false,
+                    Content = new Controls.Icon { Data = (Geometry?)Application.Current?.FindResource("IcoClose"), Foreground = Brushes.White },
+                };
+                AutomationProperties.SetName(remove, Loc.T("删除相机型号"));
+                var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+                grid.Children.Add(EntryText(choice.Name, null));
+                Grid.SetColumn(remove, 1);
+                grid.Children.Add(remove);
+                row.Content = grid;
+                row.PointerEntered += (_, _) => { remove.Opacity = 1; remove.IsHitTestVisible = true; };
+                row.PointerExited += (_, _) => { remove.Opacity = 0; remove.IsHitTestVisible = false; };
+                remove.Click += (_, e) =>
+                {
+                    e.Handled = true;
+                    deleteCamera(choice.Name);
+                    if (choice.Name.Equals(current, StringComparison.OrdinalIgnoreCase)) ClearChoice.IsVisible = false;
+                    entries.Remove(row);
+                    Refresh();
+                };
+            }
             return row;
         }
     }

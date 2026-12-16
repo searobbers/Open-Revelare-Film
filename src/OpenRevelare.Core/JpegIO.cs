@@ -342,6 +342,9 @@ public static class JpegIO
     /// One JPEG stream. <paramref name="grayscale"/> encodes the first channel only, as a
     /// single-component JPEG — for a luminance gain map, whose three channels are equal.
     /// </summary>
+    /// <summary>Encode an SDR image for an in-memory thumbnail or archive entry.</summary>
+    public static byte[] EncodeJpeg(ImageBuffer img, int quality = 92) => Encode(img, quality, null, null, null);
+
     private static byte[] Encode(ImageBuffer img, int quality, string? description,
                                  byte[]? iccBytes, byte[]? xmp, bool grayscale = false, SourceExif? sourceExif = null)
     {

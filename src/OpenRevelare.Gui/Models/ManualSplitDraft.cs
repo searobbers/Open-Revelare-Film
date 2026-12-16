@@ -8,10 +8,12 @@ internal sealed class ManualSplitDraft
 {
     internal readonly record struct Line(bool Horizontal, int Index);
     internal readonly record struct Region(double X, double Y, double W, double H, bool Discarded);
+    private readonly record struct RegionOverride(bool? ManualDiscard, bool AutoDiscard = false);
 
     private readonly List<double> _horizontal;
     private readonly List<double> _vertical;
-    private readonly Dictionary<int, bool> _overrides = new();
+    private readonly HashSet<(bool Horizontal, double Position)> _automaticLines = new();
+    private readonly Dictionary<int, RegionOverride> _overrides = new();
     private readonly Guid _id;
     private PresentationScene? _scene;
     private int[]? _blackCounts;
@@ -32,7 +34,7 @@ internal sealed class ManualSplitDraft
         if (saved is null) return;
         var discarded = saved.Discarded.ToHashSet();
         for (int i = 0; i < Regions.Count; i++)
-            if (Regions[i].Discarded != discarded.Contains(i)) _overrides[i] = discarded.Contains(i);
+            if (Regions[i].Discarded != discarded.Contains(i)) _overrides[i] = new(discarded.Contains(i));
         RefreshRegions();
     }
 
@@ -46,7 +48,7 @@ internal sealed class ManualSplitDraft
 
     internal bool AddLine(bool horizontal, double position) => AddLine(horizontal, position, MinGap);
 
-    private bool AddLine(bool horizontal, double position, double minGap)
+    private bool AddLine(bool horizontal, double position, double minGap, bool automatic = false)
     {
         List<double> axis = horizontal ? _horizontal : _vertical;
         int index = axis.BinarySearch(position);
@@ -59,6 +61,7 @@ internal sealed class ManualSplitDraft
         int oldColumns = _vertical.Count + 1;
         var overrides = _overrides.ToArray();
         axis.Insert(index, position);
+        if (automatic) _automaticLines.Add((horizontal, position));
         int columns = _vertical.Count + 1;
         _overrides.Clear();
         foreach (var (cell, discard) in overrides)
@@ -84,6 +87,8 @@ internal sealed class ManualSplitDraft
         double max = Math.Max(axis[line.Index], next - MinGap);
         double clamped = Math.Clamp(position, min, max);
         if (clamped == axis[line.Index]) return;
+        if (_automaticLines.Remove((line.Horizontal, axis[line.Index])))
+            _automaticLines.Add((line.Horizontal, clamped));
         axis[line.Index] = clamped;
         RefreshRegions();
     }
@@ -93,6 +98,7 @@ internal sealed class ManualSplitDraft
         List<double> axis = line.Horizontal ? _horizontal : _vertical;
         int oldColumns = _vertical.Count + 1;
         var overrides = _overrides.ToArray();
+        _automaticLines.Remove((line.Horizontal, axis[line.Index]));
         axis.RemoveAt(line.Index);
         int columns = _vertical.Count + 1;
         _overrides.Clear();
@@ -119,7 +125,7 @@ internal sealed class ManualSplitDraft
     internal void ToggleRegion(int index)
     {
         if (!HasLines) return;
-        _overrides[index] = !Regions[index].Discarded;
+        _overrides[index] = new(!Regions[index].Discarded);
         RefreshRegions();
     }
 
@@ -131,8 +137,8 @@ internal sealed class ManualSplitDraft
         foreach (var band in bands)
         {
             double minGap = band.Horizontal ? yTolerance : xTolerance;
-            if (band.Start > 0) AddLine(band.Horizontal, band.Start, minGap);
-            if (band.End < 1) AddLine(band.Horizontal, band.End, minGap);
+            if (band.Start > 0) AddLine(band.Horizontal, band.Start, minGap, automatic: true);
+            if (band.End < 1) AddLine(band.Horizontal, band.End, minGap, automatic: true);
         }
         for (int i = 0; i < Regions.Count; i++)
         {
@@ -140,9 +146,30 @@ internal sealed class ManualSplitDraft
             if (bands.Any(band => band.Horizontal
                 ? region.Y >= band.Start - yTolerance && region.Y + region.H <= band.End + yTolerance
                 : region.X >= band.Start - xTolerance && region.X + region.W <= band.End + xTolerance))
-                _overrides[i] = true;
+                _overrides[i] = _overrides.GetValueOrDefault(i) with { AutoDiscard = true };
         }
         RefreshRegions();
+    }
+
+    internal void ClearAutomaticCuts()
+    {
+        foreach (var (cell, choice) in _overrides.ToArray())
+        {
+            if (!choice.AutoDiscard) continue;
+            if (choice.ManualDiscard.HasValue) _overrides[cell] = choice with { AutoDiscard = false };
+            else _overrides.Remove(cell);
+        }
+
+        // Work from the end of each axis so deletion cannot invalidate earlier indices.
+        RemoveAutomaticLines(horizontal: true, _horizontal);
+        RemoveAutomaticLines(horizontal: false, _vertical);
+        RefreshRegions();
+
+        void RemoveAutomaticLines(bool horizontal, List<double> axis)
+        {
+            for (int index = axis.Count - 1; index >= 0; index--)
+                if (_automaticLines.Contains((horizontal, axis[index]))) RemoveLine(new(horizontal, index));
+        }
     }
 
     internal ManualSplitLayout ToLayout() => new(_id, _horizontal.ToImmutableArray(), _vertical.ToImmutableArray(),
@@ -151,9 +178,12 @@ internal sealed class ManualSplitDraft
     private void RefreshRegions()
     {
         if (!HasLines) { Regions = []; return; }
-        Regions = ManualSplitLayout.Regions(_horizontal, _vertical).Select((bounds, index) => new Region(
-            bounds.X, bounds.Y, bounds.W, bounds.H,
-            _overrides.TryGetValue(index, out bool discard) ? discard : ShouldDiscard(bounds))).ToArray();
+        Regions = ManualSplitLayout.Regions(_horizontal, _vertical).Select((bounds, index) =>
+        {
+            var choice = _overrides.GetValueOrDefault(index);
+            return new Region(bounds.X, bounds.Y, bounds.W, bounds.H,
+                choice.AutoDiscard || (choice.ManualDiscard ?? ShouldDiscard(bounds)));
+        }).ToArray();
     }
 
     private bool ShouldDiscard((double X, double Y, double W, double H) bounds)

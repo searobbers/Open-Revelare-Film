@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
-using System.Globalization;
 using OpenRevelare.ColorManagement;
 using OpenRevelare.Core;
 
@@ -179,15 +178,12 @@ public sealed class HistogramView : Control
         AvaloniaProperty.Register<HistogramView, IBrush>(nameof(Background), Brushes.Transparent);
     public static readonly StyledProperty<IBrush> GridBrushProperty =
         AvaloniaProperty.Register<HistogramView, IBrush>(nameof(GridBrush), Brushes.Gray);
-    public static readonly StyledProperty<IBrush> AxisBrushProperty =
-        AvaloniaProperty.Register<HistogramView, IBrush>(nameof(AxisBrush), Brushes.Gray);
     public static readonly StyledProperty<IBrush> WhiteMarkerBrushProperty =
         AvaloniaProperty.Register<HistogramView, IBrush>(nameof(WhiteMarkerBrush), Brushes.Goldenrod);
     public static readonly StyledProperty<IBrush> ClipMarkerBrushProperty =
         AvaloniaProperty.Register<HistogramView, IBrush>(nameof(ClipMarkerBrush), Brushes.IndianRed);
     public IBrush Background { get => GetValue(BackgroundProperty); set => SetValue(BackgroundProperty, value); }
     public IBrush GridBrush { get => GetValue(GridBrushProperty); set => SetValue(GridBrushProperty, value); }
-    public IBrush AxisBrush { get => GetValue(AxisBrushProperty); set => SetValue(AxisBrushProperty, value); }
     public IBrush WhiteMarkerBrush { get => GetValue(WhiteMarkerBrushProperty); set => SetValue(WhiteMarkerBrushProperty, value); }
     public IBrush ClipMarkerBrush { get => GetValue(ClipMarkerBrushProperty); set => SetValue(ClipMarkerBrushProperty, value); }
     public static readonly StyledProperty<HistogramData?> DataProperty =
@@ -213,7 +209,7 @@ public sealed class HistogramView : Control
     {
         AffectsRender<HistogramView>(DataProperty);
         AffectsRender<HistogramView>(DisplayHeadroomProperty);
-        AffectsRender<HistogramView>(BackgroundProperty, GridBrushProperty, AxisBrushProperty, WhiteMarkerBrushProperty, ClipMarkerBrushProperty);
+        AffectsRender<HistogramView>(BackgroundProperty, GridBrushProperty, WhiteMarkerBrushProperty, ClipMarkerBrushProperty);
     }
 
     private static readonly (Color Fill, Color Stroke)[] Channels =
@@ -223,38 +219,24 @@ public sealed class HistogramView : Control
         (Color.FromArgb(60, 60, 100, 220), Color.FromArgb(200, 60, 100, 220)),
     };
 
-    /// <summary>
-    /// Two kinds of marking, two places. The BIG divisions stay in the plot, because they are
-    /// what the plot means: the tint says "this zone is a different axis", the solid line is SDR
-    /// white, the dashed line and red wash are where this panel stops showing the render. The
-    /// FINE scale — every stop, the encoded-value quarters, the numbers — lives in a ruler under
-    /// the plot, because a row of ticks through the bars read as features of the picture.
-    /// </summary>
-    private const double RulerHeight = 14d;
-
     public override void Render(DrawingContext ctx)
     {
         double w = Bounds.Width, h = Bounds.Height;
         ctx.FillRectangle(Background, new Rect(0, 0, w, h));
-        if (w < 2 || h < RulerHeight + 2) return;
+        if (w < 2 || h < 2) return;
 
-        double ph = h - RulerHeight;   // plot height; the ruler sits below
         HistogramData? d = Data;
-        if (d is { IsExtended: true }) DrawExtendedZone(ctx, d, w, ph);
+        if (d is { IsExtended: true }) DrawExtendedZone(ctx, d, w, h);
         if (d is not null)
         {
-            DrawChannel(ctx, d.R, w, ph, Channels[0]);
-            DrawChannel(ctx, d.G, w, ph, Channels[1]);
-            DrawChannel(ctx, d.B, w, ph, Channels[2]);
+            DrawChannel(ctx, d.R, w, h, Channels[0]);
+            DrawChannel(ctx, d.G, w, h, Channels[1]);
+            DrawChannel(ctx, d.B, w, h, Channels[2]);
         }
-        if (d is { IsExtended: true }) DrawExtendedMarkers(ctx, d, w, ph);
+        if (d is { IsExtended: true }) DrawExtendedMarkers(ctx, d, w, h);
 
-        // Zero baseline doubles as the ruler's top edge.
         ctx.DrawLine(new Pen(GridBrush, 1),
-                     new Point(0, ph - 0.5), new Point(w, ph - 0.5));
-
-        if (d is { IsExtended: true }) DrawExtendedRuler(ctx, d, w, ph, h);
-        else DrawSdrRuler(ctx, w, ph, h);
+                     new Point(0, h - 0.5), new Point(w, h - 0.5));
     }
 
     private static double SdrWhiteX(HistogramData d, double w) => w * d.SdrBinCount / 256d;
@@ -291,61 +273,6 @@ public sealed class HistogramView : Control
         var dashed = new Pen(ClipMarkerBrush, 1.5) { DashStyle = new DashStyle(new double[] { 3d, 3d }, 0d) };
         ctx.DrawLine(dashed, new Point(xClip, 0), new Point(xClip, h - 1));
         ctx.FillRectangle(new SolidColorBrush(Color.FromArgb(40, 255, 80, 60)), new Rect(xClip, 0, w - xClip, h));
-    }
-
-    private const double LabelSize = 9d;
-
-    /// <summary>Encoded value 0–1, quarter ticks, labelled at 0 / 0.5 / 1.</summary>
-    private void DrawSdrRuler(DrawingContext ctx, double w, double top, double bottom)
-    {
-        for (int q = 0; q <= 4; q++)
-        {
-            double x = Math.Clamp(w * q / 4d, 0.5, w - 0.5);
-            bool major = q % 2 == 0;
-            Tick(ctx, AxisBrush, x, top, major ? 5 : 3);
-            if (major) Label(ctx, q == 0 ? "0" : q == 4 ? "1" : "0.5", x, top, bottom, w);
-        }
-    }
-
-    /// <summary>
-    /// Two scales end to end, like the plot they sit under: encoded value up to SDR white on the
-    /// left, then one tick per stop above it — as many stops as the target's headroom needs. The
-    /// panel's limit, when known, is the same red mark the plot carries, continued down here.
-    /// </summary>
-    private void DrawExtendedRuler(DrawingContext ctx, HistogramData d, double w, double top, double bottom)
-    {
-        double x0 = SdrWhiteX(d, w);
-        ctx.FillRectangle(new SolidColorBrush(Color.FromArgb(34, 255, 210, 120)), new Rect(x0, top, w - x0, bottom - top));
-
-        Tick(ctx, AxisBrush, 0.5, top, 5);
-        Label(ctx, "0", 0.5, top, bottom, w);
-        Tick(ctx, AxisBrush, x0 / 2d, top, 3);
-        Tick(ctx, WhiteMarkerBrush, x0, top, 7);
-        Label(ctx, "1", x0, top, bottom, w);
-
-        int stops = (int)d.ExtendedStops;
-        for (int stop = 1; stop <= stops; stop++)
-        {
-            double x = Math.Min(x0 + (w - x0) * stop / d.ExtendedStops, w - 0.5);
-            Tick(ctx, AxisBrush, x, top, 5);
-            Label(ctx, "+" + stop, x, top, bottom, w);
-        }
-
-        if (ClipX(d, w) is not { } xClip) return;
-        ctx.FillRectangle(new SolidColorBrush(Color.FromArgb(70, 255, 80, 60)), new Rect(xClip, top, w - xClip, bottom - top));
-        ctx.DrawLine(new Pen(ClipMarkerBrush, 2), new Point(xClip, top), new Point(xClip, bottom));
-    }
-
-    private static void Tick(DrawingContext ctx, IBrush brush, double x, double top, double length)
-        => ctx.DrawLine(new Pen(brush, 1), new Point(x, top), new Point(x, top + length));
-
-    /// <summary>A label centred under its tick, pulled inside the edges at either end.</summary>
-    private void Label(DrawingContext ctx, string text, double x, double top, double bottom, double w)
-    {
-        var ft = new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-                                   Typeface.Default, LabelSize, AxisBrush);
-        double left = Math.Clamp(x - ft.Width / 2d, 1d, Math.Max(1d, w - ft.Width - 1d));
-        ctx.DrawText(ft, new Point(left, bottom - ft.Height - 0.5));
     }
 
     private static void DrawChannel(DrawingContext ctx, float[] counts, double w, double h,

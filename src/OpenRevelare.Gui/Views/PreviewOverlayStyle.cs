@@ -1,4 +1,3 @@
-using Avalonia.Collections;
 using Avalonia.Media;
 
 namespace OpenRevelare.Gui.Views;
@@ -13,9 +12,7 @@ namespace OpenRevelare.Gui.Views;
 /// behind the child HWND and the same geometry is rasterized again, in physical pixels, by
 /// <c>MainWindow.WindowsPresentation.cs</c> into the shared CPU compositor. Neither renderer can
 /// be deleted while macOS and Linux have no presenter of their own (docs §15, M5/M6), so the two
-/// must agree forever — and they had already drifted once before this type existed: the marquee
-/// is dashed in Avalonia and solid in the native path, because
-/// <c>PresentationRectOutline</c> has no dash pattern at all.
+/// use the same colours and dimensions.
 /// </para>
 ///
 /// <para>
@@ -32,9 +29,7 @@ public static class PreviewOverlayStyle
     /// <summary>Crop frame and marquee stroke — the neutral "you are selecting" grey.</summary>
     public static readonly Color Marquee = Color.Parse("#E6E9EC");
 
-    /// <summary>Marquee interior. The same grey at low alpha, so the fill cannot drift off it.</summary>
-    public static readonly Color MarqueeFill = Color.Parse("#22E6E9EC");
-    public static readonly Color CalibrationRegion = Color.Parse("#FF9A2D");
+    public static readonly Color CalibrationDim = Color.Parse("#78000000");
 
     /// <summary>Rule-of-thirds guides inside the crop frame.</summary>
     public static readonly Color Guide = Color.Parse("#66E6E9EC");
@@ -66,17 +61,9 @@ public static class PreviewOverlayStyle
     public const double DustBrushStrokeThickness = 1.5d;
     public const double HandleOutlineThickness = 1d;
 
-    /// <summary>
-    /// Marquee dash, on/off in logical pixels. Only the Avalonia renderer honours it today; see the
-    /// type remarks.
-    /// </summary>
-    public static readonly AvaloniaList<double> MarqueeDash = new() { 4d, 2d };
-    public static readonly AvaloniaList<double> CalibrationRegionDash = new() { 4d, 3d };
-
     public static readonly IBrush CropDimBrush = new SolidColorBrush(CropDim);
     public static readonly IBrush MarqueeBrush = new SolidColorBrush(Marquee);
-    public static readonly IBrush MarqueeFillBrush = new SolidColorBrush(MarqueeFill);
-    public static readonly IBrush CalibrationRegionBrush = new SolidColorBrush(CalibrationRegion);
+    public static readonly IBrush CalibrationDimBrush = new SolidColorBrush(CalibrationDim);
     public static readonly IBrush GuideBrush = new SolidColorBrush(Guide);
     public static readonly IBrush StraightenBrush = new SolidColorBrush(Straighten);
     public static readonly IBrush DustBrushBrush = new SolidColorBrush(DustBrush);

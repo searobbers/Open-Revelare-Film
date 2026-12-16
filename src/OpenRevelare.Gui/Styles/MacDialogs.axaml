@@ -1,0 +1,35 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Keep the native window controls. The title and the body share one surface. -->
+    <Style Selector="Window[SystemDecorations=Full]:not(.mainShell)">
+        <Setter Property="ExtendClientAreaChromeHints" Value="SystemChrome" />
+        <Setter Property="ExtendClientAreaTitleBarHeightHint" Value="0" />
+        <Setter Property="ExtendClientAreaToDecorationsHint" Value="True" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel>
+                    <Border Name="PART_TransparencyFallback" IsHitTestVisible="False" />
+                    <Border Background="{TemplateBinding Background}" IsHitTestVisible="False" />
+                    <VisualLayerManager>
+                        <DockPanel>
+                            <Border Name="DialogDragArea" DockPanel.Dock="Top" Height="28" Background="Transparent">
+                                <TextBlock Name="DialogCaption" Text="{TemplateBinding Title}" Margin="76,0"
+                                           TextAlignment="Center" TextTrimming="CharacterEllipsis"
+                                           VerticalAlignment="Center" IsHitTestVisible="False"
+                                           FontSize="{DynamicResource FontSm}" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextDimBrush}" />
+                            </Border>
+                            <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                              ContentTemplate="{TemplateBinding ContentTemplate}" Margin="{TemplateBinding Padding}"
+                                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        </DockPanel>
+                    </VisualLayerManager>
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Window.hasHeading /template/ TextBlock#DialogCaption,
+                     Window.preferencesDialog /template/ TextBlock#DialogCaption">
+        <Setter Property="IsVisible" Value="False" />
+    </Style>
+</Styles>

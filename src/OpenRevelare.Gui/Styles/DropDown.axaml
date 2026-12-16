@@ -1,0 +1,99 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctl="using:OpenRevelare.Gui.Controls">
+    <Styles.Resources>
+        <!-- Keep native selection, keyboard navigation and dismissal on the host.
+             Header holds an optional action icon. Only explicit hints occupy the right column. -->
+        <ControlTheme x:Key="DropDownRow" TargetType="HeaderedContentControl">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}" CornerRadius="{DynamicResource RadiusMd}"
+                            Padding="3,0,10,0" MinHeight="30">
+                        <Grid ColumnDefinitions="26,*,Auto">
+                            <ContentPresenter Content="{TemplateBinding Header}" HorizontalAlignment="Left"
+                                              VerticalAlignment="Center" />
+                            <ctl:Icon Name="Check" Data="{DynamicResource IcoCheck}" Foreground="{TemplateBinding Foreground}"
+                                      HorizontalAlignment="Left" VerticalAlignment="Center" IsVisible="False" />
+                            <ContentPresenter Grid.Column="1" Content="{TemplateBinding Content}"
+                                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="2" Text="{TemplateBinding Tag}" VerticalAlignment="Center"
+                                       Foreground="{TemplateBinding Foreground}" FontSize="11" Opacity="0.68" />
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^.chosen /template/ ctl|Icon#Check">
+                <Setter Property="IsVisible" Value="True" />
+            </Style>
+        </ControlTheme>
+    </Styles.Resources>
+
+    <!-- Active selectors override the Fluent popup template while the picker is enabled. -->
+    <Style Selector="ComboBox:not(:disabled) /template/ Popup#PART_Popup">
+        <Setter Property="Placement" Value="BottomEdgeAlignedRight" />
+        <Setter Property="VerticalOffset" Value="6" />
+    </Style>
+    <Style Selector="ComboBox /template/ Border#PopupBorder, MenuFlyoutPresenter, ContextMenu.rollSort">
+        <Setter Property="MinWidth" Value="144" />
+    </Style>
+    <Style Selector="ComboBox:not(:disabled) /template/ Border#PopupBorder,
+                     MenuFlyoutPresenter:not(:disabled) /template/ Border#LayoutRoot, ContextMenu.rollSort /template/ Border">
+        <Setter Property="Background" Value="{DynamicResource DropDownBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="{DynamicResource RadiusLg}" />
+        <Setter Property="Padding" Value="4" />
+        <Setter Property="ClipToBounds" Value="True" />
+    </Style>
+    <Style Selector="ComboBox:not(:disabled) /template/ ItemsPresenter#PART_ItemsPresenter,
+                     MenuFlyoutPresenter:not(:disabled) /template/ ItemsPresenter#PART_ItemsPresenter,
+                     ContextMenu.rollSort /template/ ItemsPresenter#PART_ItemsPresenter">
+        <Setter Property="Margin" Value="0" />
+    </Style>
+
+    <Style Selector="ComboBoxItem, MenuFlyoutPresenter > MenuItem, ContextMenu.rollSort > MenuItem">
+        <Setter Property="FontSize" Value="{DynamicResource FontSm}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    </Style>
+    <Style Selector="ComboBoxItem">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <HeaderedContentControl Theme="{StaticResource DropDownRow}" Content="{TemplateBinding Content}"
+                                        ContentTemplate="{TemplateBinding ContentTemplate}"
+                                        Classes.chosen="{Binding IsSelected, RelativeSource={RelativeSource TemplatedParent}}"
+                                        Background="{TemplateBinding Background}" Foreground="{TemplateBinding Foreground}" />
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="MenuFlyoutPresenter > MenuItem, ContextMenu.rollSort > MenuItem">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <HeaderedContentControl Theme="{StaticResource DropDownRow}" Content="{TemplateBinding Header}"
+                                        ContentTemplate="{TemplateBinding HeaderTemplate}" Header="{TemplateBinding Icon}"
+                                        Classes.chosen="{Binding IsChecked, RelativeSource={RelativeSource TemplatedParent}}"
+                                        Background="{TemplateBinding Background}" Foreground="{TemplateBinding Foreground}" />
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="ComboBoxItem:pointerover, ComboBoxItem:focus-visible,
+                     MenuFlyoutPresenter > MenuItem:selected, ContextMenu.rollSort > MenuItem:selected">
+        <Setter Property="Background" Value="{DynamicResource HoverSoftBrush}" />
+    </Style>
+    <Style Selector="ComboBoxItem:selected, MenuFlyoutPresenter > MenuItem:checked, ContextMenu.rollSort > MenuItem:checked">
+        <Setter Property="Background" Value="White" />
+        <Setter Property="Foreground" Value="Black" />
+    </Style>
+    <!-- A primary button can own a flyout. Its dark label and icon belong on the trigger only. -->
+    <Style Selector="MenuFlyoutPresenter > MenuItem:not(:checked) TextBlock,
+                     MenuFlyoutPresenter > MenuItem:not(:checked) ctl|Icon">
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource TextBrush}" />
+    </Style>
+    <Style Selector="ComboBoxItem:selected TextBlock, MenuFlyoutPresenter > MenuItem:checked TextBlock,
+                     ContextMenu.rollSort > MenuItem:checked TextBlock">
+        <Setter Property="Foreground" Value="Black" />
+    </Style>
+    <Style Selector="ComboBoxItem:disabled, MenuFlyoutPresenter > MenuItem:disabled, ContextMenu.rollSort > MenuItem:disabled">
+        <Setter Property="Opacity" Value="0.45" />
+    </Style>
+</Styles>

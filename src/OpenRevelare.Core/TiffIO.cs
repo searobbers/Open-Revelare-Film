@@ -47,7 +47,7 @@ public static class TiffIO
     private const TiffTag ExifUserCommentTag = (TiffTag)37510;
 
     /// <summary>Value of the Software tag (305) on everything we write.</summary>
-    public const string SoftwareTag = "OpenRevelare";
+    public const string SoftwareTag = ProductIdentity.Name;
     private static Tiff.TiffExtendProc? _parentExtender;
     private static bool _extenderRegistered;
 

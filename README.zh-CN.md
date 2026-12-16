@@ -1,80 +1,8 @@
-<p align="center">
-  <img src="docs/assets/logo.png" width="104" alt="OpenRevelare">
-</p>
+# Open-Revelare-Film 1.1.0 · 技术与构建
 
-<h1 align="center">OpenRevelare</h1>
+[项目首页](README.md) · [第一卷图解](docs/handbook/README.md#first) · [正式版本](https://github.com/searobbers/Open-Revelare-Film/releases) · [English](README.en.md)
 
-<p align="center">
-  <img src="src/OpenRevelare.Gui/Assets/branding/contact-sheet-wordmark.png" width="520" alt="OpenRevelare">
-</p>
-
-<p align="center"><b>面向胶片摄影的开源数字暗房</b><br>从翻拍 RAW、扫描 TIFF 到整卷正片，完成校准、修片与导出。</p>
-
-<p align="center">
-  <a href="https://github.com/Toshihiko-Lin/Open-Revelare/releases/latest"><img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64%20installer-1677ff?style=for-the-badge&logo=windows11&logoColor=white"></a>
-  <a href="https://github.com/Toshihiko-Lin/Open-Revelare/releases/latest"><img alt="Linux x86_64" src="https://img.shields.io/badge/Linux-x86__64%20AppImage-e95420?style=for-the-badge&logo=linux&logoColor=white"></a>
-  <a href="https://github.com/Toshihiko-Lin/Open-Revelare/releases/latest"><img alt="macOS" src="https://img.shields.io/badge/macOS-Apple%20Silicon%20%7C%20Intel-111111?style=for-the-badge&logo=apple&logoColor=white"></a>
-</p>
-
-<p align="center">
-  <a href="https://github.com/Toshihiko-Lin/Open-Revelare/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Toshihiko-Lin/Open-Revelare?display_name=tag&sort=semver"></a>
-  <a href="https://github.com/Toshihiko-Lin/Open-Revelare/actions/workflows/ci.yml"><img alt="CI build status" src="https://github.com/Toshihiko-Lin/Open-Revelare/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="LICENSE"><img alt="GNU GPL v3" src="https://img.shields.io/badge/license-GPL--3.0--only-2ea44f.svg"></a>
-</p>
-
-<p align="center"><a href="README.md">English</a> · <a href="#项目概览">中文</a></p>
-
-<p align="center">
-  <a href="#安装">下载</a> · <a href="#处理流程">第一卷</a> · <a href="#项目概览">概览</a> ·
-  <a href="#界面与示例">界面</a> · <a href="#功能">功能</a> ·
-  <a href="#文档导航">文档</a> · <a href="#从源码构建">构建</a> · <a href="#许可证与第三方组件">许可</a>
-</p>
-
----
-
-## 项目概览
-
-OpenRevelare 是为相机翻拍和扫描胶片设计的独立桌面软件。导入同一卷底片，统一校准片基，再逐帧调整与批量导出；无需订阅，也无需依赖其他修图软件。
-
-彩色负片包含橙色片基与染料层，翻拍或扫描的原始文件通常存在色偏。OpenRevelare 将输入还原为线性光，在 Cineon 对数密度域中完成片基扣除、白平衡与反转，再输出正片。
-
-- **可解释**：片基、最大密度、通道平衡等参数均有明确含义。
-- **可复现**：工程参数保存在图像旁的 `.ncproj` 文件中，源文件不被修改。
-- **本地优先**：无需账号，图像处理可离线完成；更新检查和可选模型下载使用网络。反转管线由共享 CPU Core 完成；受支持的 Windows/macOS 设备可使用 GPU 加速部分缩放、锐化与 LUT 操作。
-- **跨平台**：C# / .NET 8 + Avalonia，支持 Windows、Linux 和 macOS。
-
-适用于相机翻拍或扫描的整卷底片处理、参数归档和跨设备重算。支持 HDR 编辑与导出；Linux 屏幕预览目前明确使用 SDR 回退。不提供逐卷色卡标定；文物翻拍、商业存档和科研用途可使用 [DiVERE](https://github.com/flipswitchingmonkey/DiVERE)。
-
-## 安装
-
-发行包位于 [Releases](https://github.com/Toshihiko-Lin/Open-Revelare/releases/latest)，已包含 .NET 运行时。
-
-| 平台 | 包 | 状态与要求 |
-|---|---|---|
-| Windows 10/11 x64 | `setup.exe` | 正式版；无需额外依赖 |
-| Linux x86_64 | `.AppImage` | 公测；glibc ≥ 2.35 |
-| macOS Apple Silicon | `-arm64.dmg` | 公测；macOS 12+，尚无真机验证 |
-| macOS Intel | `-x86_64.dmg` | 公测；macOS 12+，尚无真机验证 |
-
-<details>
-<summary>平台提示</summary>
-
-- **Windows**：若出现 SmartScreen 提示，选择「更多信息 → 仍要运行」。
-- **macOS**：首次启动若提示无法验证开发者，可在「系统设置 → 隐私与安全性 → 仍要打开」确认，或执行：
-
-  ```bash
-  xattr -dr com.apple.quarantine /Applications/OpenRevelare.app
-  ```
-
-- **Linux**：
-
-  ```bash
-  chmod +x OpenRevelare-*.AppImage && ./OpenRevelare-*.AppImage
-  ```
-
-  若无法直接启动，可添加 `--appimage-extract-and-run`。Linux 当前使用 SDR 预览；HDR 编辑与导出仍可用。
-
-</details>
+本项目基于 [Toshihiko-Lin/Open-Revelare](https://github.com/Toshihiko-Lin/Open-Revelare) 开发，保留原有工程、色彩配置与数据目录。Film 使用独立的版本号与更新来源，详情见[发布清单](RELEASE.md)。
 
 ## 核心模型
 
@@ -93,6 +21,8 @@ OpenRevelare 是为相机翻拍和扫描胶片设计的独立桌面软件。导�
 
 ## 处理流程
 
+[打开中文图解手册](docs/handbook/README.md)，跟着定制版的界面截图完成第一卷，也可以按功能查阅校色、切分、除尘、同步和导出。
+
 首次使用可先阅读 [第一卷：从导入到重新打开](src/OpenRevelare.Gui/Assets/docs/FIRST-ROLL.md)，应用内「帮助 → 操作指引 / 技术原理 → 第一卷」也可离线查看。
 
 1. **导入**：导入 RAW、扫描 TIFF 或其他支持的图像，并填写胶卷、相机和冲洗信息。
@@ -103,44 +33,6 @@ OpenRevelare 是为相机翻拍和扫描胶片设计的独立桌面软件。导�
 
 修改会自动写入磁盘；源目录可写时 `.ncproj` 与源图像位于同一目录，否则使用下方所列的用户级 `rolls` 回退目录。
 
-## 界面与示例
-
-### Cineon 校准
-
-<p align="center"><img src="docs/assets/editor-filmbase.jpg" width="100%" alt="Cineon 整卷校准"></p>
-<p align="center"><sub>整卷缩略图、当前帧和共享物理参数集中在 Cineon 页面。</sub></p>
-
-### Display 调整
-
-<p align="center"><img src="docs/assets/editor-scenebase.jpg" width="100%" alt="Display 帧编辑"></p>
-<p align="center"><sub>Display 页面用于单帧创作调整，不改变 FilmBase 参数。</sub></p>
-
-<table>
-  <tr>
-    <td width="50%"><img src="docs/assets/library.jpg" width="100%" alt="图库"></td>
-    <td width="50%"><img src="docs/assets/contactsheet-light.jpg" width="100%" alt="整卷印样"></td>
-  </tr>
-  <tr>
-    <td align="center"><sub>按胶卷管理、筛选和恢复工程</sub></td>
-    <td align="center"><sub>包含齿孔排版和卷信息的整版印样</sub></td>
-  </tr>
-</table>
-
-### 反转结果
-
-<table>
-  <tr>
-    <td width="33%"><img src="docs/assets/reversal-raw.jpg" width="100%" alt="翻拍原始输入"></td>
-    <td width="33%"><img src="docs/assets/reversal-nlp.jpg" width="100%" alt="NLP 自动反转结果"></td>
-    <td width="33%"><img src="docs/assets/reversal-after.jpg" width="100%" alt="OpenRevelare 反转结果"></td>
-  </tr>
-  <tr>
-    <td align="center"><sub>翻拍原始输入</sub></td>
-    <td align="center"><sub>NLP 自动反转结果</sub></td>
-    <td align="center"><sub>OpenRevelare 反转结果</sub></td>
-  </tr>
-</table>
-
 ## 功能
 
 | 类别 | 能力 |
@@ -148,7 +40,7 @@ OpenRevelare 是为相机翻拍和扫描胶片设计的独立桌面软件。导�
 | 反转 | Cineon 密度域反转、自动标定、窄带光源解耦（Path A）、黑白负片模式 |
 | 色彩 | ACEScg 工作空间；sRGB、Display P3、Adobe RGB 输出；精确 ICC 管理；Stage 2 调整 |
 | 预处理 | LCC 平场、Lensfun 离线镜头匹配、畸变与暗角校正、齿孔遮罩和几何裁切，均在线性光域完成 |
-| 工作流 | 按卷管理、整卷同步、虚拟副本、画幅预设、80 步撤销重做、直方图与波形图 |
+| 工作流 | 按卷管理、整卷同步、虚拟副本、画幅预设、80 步撤销重做、半格切分、后台除尘、直方图、波形图、RGB 分量图与矢量示波器 |
 | 输出 | 16-bit TIFF、JPEG、10-bit HEIC、线性 DNG、32-bit 浮点场景线性 ACEScg TIFF、HDR 增益图 JPEG；文件名模板、缩放和锐化选项 |
 | 风格 / HDR | Cineon 输入 `.cube` 印片风格、SDR/HDR 整卷渲染、以档数表示的 HDR 上限、HDR 印样；直接 PQ 或 Adaptive HDR HEIC（需查看器支持） |
 | 报告 | 本帧技术报告，记录输入域、片基来源和反转参数 |
@@ -210,8 +102,8 @@ $$T_{pos} = 10^{\left(\frac{R_{out}}{D_{max}[c]}D[c]-R_{out}\right)}$$
 先获取源码：
 
 ```bash
-git clone https://github.com/Toshihiko-Lin/Open-Revelare.git
-cd Open-Revelare
+git clone https://github.com/searobbers/Open-Revelare-Film.git
+cd Open-Revelare-Film
 ```
 
 在 **Windows（PowerShell）** 构建原生依赖：
@@ -231,6 +123,7 @@ bash packaging/lcms/build-unix.sh
 bash packaging/libraw/build-unix.sh
 python3 packaging/compute/build.py
 python3 packaging/heif/build.py
+if [ "$(uname -s)" = Darwin ]; then bash packaging/macos/build-macos-presenter.sh; fi
 ```
 
 然后编译、测试并启动：
@@ -278,23 +171,3 @@ Deep-WB 为可选下载：首次点击「智能色偏修正」时确认许可后
 - REPEATER000
 - jamais
 - hhd
-
-## 项目支持
-
-项目由个人持续维护，核心功能以 GPL-3.0-only 开源。若项目对工作流程有帮助，可通过以下方式提供支持：
-
-<p align="center">
-  <img src="docs/assets/donate-wechat.png" width="220" alt="微信支付">
-  <img src="docs/assets/donate-alipay.png" width="220" alt="支付宝">
-</p>
-
-## 限制与反馈
-
-- 不提供逐卷色卡标定。
-- 8-bit TIFF 暗部可能出现色带，建议使用 16-bit 输入。
-- Linux 使用明确标注的 SDR 屏幕预览回退，但 HDR 编辑和导出仍可用。
-- macOS 原生呈现仍待真机验证；TIFF/CPU 渲染不受影响。
-
-请通过 [issue](https://github.com/Toshihiko-Lin/Open-Revelare/issues) 报告问题，并附系统版本、相机或扫描仪型号、输入格式与错误信息；不要上传含隐私内容的原片。
-
-<p align="center"><sub>OpenRevelare 以 GPL-3.0-only 开源发布。</sub></p>
