@@ -14,7 +14,7 @@
   <a href="README.en.md">English</a>
 </p>
 
-![图库按卷展示暗盒、胶片边字和连续画面](docs/handbook/images/wall.png)
+![图库中的 120、135 半格和 135 全格胶卷及右侧筛选栏](docs/assets/film-library.png)
 
 ## 从第一卷开始
 
